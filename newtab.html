@@ -62,6 +62,24 @@
           <path d="M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3"/>
         </g>
       </symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 15V4M8 8l4-4 4 4M5 20h14"/>
+        </g>
+      </symbol>
+      <symbol id="i-link" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.4 13.6a4 4 0 0 0 5.7 0l2.5-2.5a4 4 0 0 0-5.7-5.7l-1.1 1.1"/>
+          <path d="M13.6 10.4a4 4 0 0 0-5.7 0l-2.5 2.5a4 4 0 0 0 5.7 5.7l1.1-1.1"/>
+        </g>
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3.5" y="4.5" width="17" height="15" rx="3.2"/>
+          <circle cx="8.6" cy="9.6" r="1.35" fill="currentColor" stroke="none"/>
+          <path d="M4.4 17.2l4.6-4 3.9 3.3 2.7-2.1 4.1 3.4"/>
+        </g>
+      </symbol>
 
       <symbol id="i-grid" viewBox="0 0 24 24">
         <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
@@ -144,6 +162,11 @@
       </symbol>
     </defs>
   </svg>
+
+  <div class="wallpaper" id="wallpaper" aria-hidden="true" hidden>
+    <div class="wallpaper-layer" id="wallpaper-layer"></div>
+    <div class="wallpaper-mask"></div>
+  </div>
 
   <main class="page" id="page">
     <h1 class="sr-only">轻页 · 新标签页</h1>
@@ -237,14 +260,17 @@
 
   <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true" inert>
     <div class="drawer-head">
-      <h2 id="drawer-title">设置</h2>
+      <div class="drawer-heading">
+        <p class="drawer-kicker">轻页 · 偏好设置</p>
+        <h2 id="drawer-title">设置</h2>
+      </div>
       <button class="icon-btn" id="drawer-close" type="button" aria-label="关闭设置">
         <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
       </button>
     </div>
     <div class="drawer-body">
-      <section class="setting-group">
-        <h3>外观</h3>
+      <section class="setting-group" aria-labelledby="group-theme">
+        <h3 id="group-theme">外观</h3>
         <div class="segmented" id="theme-seg" role="group" aria-label="外观主题">
           <button type="button" data-theme-choice="auto" aria-pressed="true">自动</button>
           <button type="button" data-theme-choice="light" aria-pressed="false">浅色</button>
@@ -252,21 +278,76 @@
         </div>
       </section>
 
-      <section class="setting-group">
-        <h3>时钟</h3>
+      <section class="setting-group wallpaper-group" aria-labelledby="group-wallpaper">
+        <h3 id="group-wallpaper">壁纸</h3>
+        <div class="wallpaper-current">
+          <span class="wallpaper-swatch" id="wallpaper-swatch" aria-hidden="true">
+            <svg class="icon"><use href="#i-image"></use></svg>
+          </span>
+          <div class="wallpaper-current-text">
+            <p class="wallpaper-meta" id="wallpaper-meta" role="status" aria-live="polite">默认渐变背景</p>
+            <p class="wallpaper-sub" id="wallpaper-sub">上传本地图片，或试试必应每日一图</p>
+          </div>
+        </div>
+        <div class="wallpaper-actions">
+          <button class="wallpaper-action" id="wallpaper-upload" type="button" title="上传本地图片">
+            <span class="wallpaper-action-icon" aria-hidden="true"><svg class="icon"><use href="#i-upload"></use></svg></span>
+            <span class="wallpaper-action-label">上传图片</span>
+          </button>
+          <button class="wallpaper-action" id="wallpaper-bing" type="button" title="设为必应每日一图">
+            <span class="wallpaper-action-icon" aria-hidden="true"><svg class="icon"><use href="#i-image"></use></svg></span>
+            <span class="wallpaper-action-label">必应每日</span>
+          </button>
+          <button class="wallpaper-action" id="wallpaper-remove" type="button" title="移除壁纸" disabled>
+            <span class="wallpaper-action-icon" aria-hidden="true"><svg class="icon"><use href="#i-trash"></use></svg></span>
+            <span>移除</span>
+          </button>
+        </div>
+        <input id="wallpaper-file" type="file" accept="image/*" hidden>
+        <div class="setting-inline wallpaper-url-row">
+          <input class="setting-input" id="wallpaper-url" type="text" inputmode="url" maxlength="2048" placeholder="粘贴图片链接 https://…" autocomplete="off" spellcheck="false" aria-label="壁纸图片链接">
+          <button class="setting-apply" id="wallpaper-url-apply" type="button">应用</button>
+        </div>
+        <p class="wallpaper-error" id="wallpaper-error" role="alert" hidden></p>
+        <div class="wallpaper-controls" id="wallpaper-controls" inert>
+          <div class="setting-sliders">
+            <label class="slider-row" for="wallpaper-blur">
+              <span class="slider-head"><span>模糊</span><output class="slider-value" id="wallpaper-blur-value" for="wallpaper-blur">0 px</output></span>
+              <input class="slider" id="wallpaper-blur" type="range" min="0" max="24" step="1" value="0">
+            </label>
+            <label class="slider-row" for="wallpaper-mask">
+              <span class="slider-head"><span>遮罩</span><output class="slider-value" id="wallpaper-mask-value" for="wallpaper-mask">24%</output></span>
+              <input class="slider" id="wallpaper-mask" type="range" min="0" max="80" step="1" value="24">
+            </label>
+          </div>
+          <div class="mask-tone-row">
+            <span class="mask-tone-label" id="wallpaper-tone-label">遮罩色调</span>
+            <div class="segmented segmented-compact" id="wallpaper-mask-seg" role="group" aria-labelledby="wallpaper-tone-label">
+              <button type="button" data-wallpaper-tone="auto" aria-pressed="true">自动</button>
+              <button type="button" data-wallpaper-tone="dark" aria-pressed="false">深色</button>
+              <button type="button" data-wallpaper-tone="light" aria-pressed="false">浅色</button>
+            </div>
+          </div>
+        </div>
+        <p class="setting-note">本地图片会压缩后只保存在这台浏览器；也可粘贴图片地址或获取必应每日一图。模糊和遮罩实时生效，只作用于壁纸。</p>
+      </section>
+
+      <section class="setting-group" aria-labelledby="group-clock">
+        <h3 id="group-clock">时钟</h3>
         <div class="segmented" id="clock-seg" role="group" aria-label="时钟位置">
           <button type="button" data-clock-align="left" aria-pressed="true">靠左</button>
           <button type="button" data-clock-align="center" aria-pressed="false">居中</button>
         </div>
-        <button class="setting-btn" id="seconds-toggle" type="button" aria-pressed="true">
-          <span>显示秒</span>
-          <span id="seconds-state">开</span>
+        <button class="setting-btn setting-toggle" id="seconds-toggle" type="button" role="switch" aria-checked="true">
+          <span class="setting-label">显示秒</span>
+          <span class="switch" aria-hidden="true"></span>
+          <span class="sr-only" id="seconds-state">开</span>
         </button>
-        <p class="setting-note">时钟横排：小时用主题色实心、分钟用描边，两者按同一个外轮廓尺寸计算，大小一致；秒半透明。居中时只以「时 + 分」的宽度对齐，秒悬挂在右侧、不计入居中。数字按墨迹宽度分配间距，1 和 0 的间隔一致。</p>
+        <p class="setting-note">居中时只以「时 + 分」的宽度对齐，秒悬挂在右侧、不计入居中。</p>
       </section>
 
-      <section class="setting-group">
-        <h3>打开方式</h3>
+      <section class="setting-group" aria-labelledby="group-open">
+        <h3 id="group-open">打开方式</h3>
         <div class="segmented" id="open-seg" role="group" aria-label="打开方式">
           <button type="button" data-open-mode="same" aria-pressed="true">当前页</button>
           <button type="button" data-open-mode="new" aria-pressed="false">新标签页</button>
@@ -274,51 +355,53 @@
         <p class="setting-note">点击快捷方式和提交搜索时按这里的方式打开；Ctrl + Enter 始终在新标签页打开搜索。</p>
       </section>
 
-      <section class="setting-group">
-        <h3>每日一句</h3>
-        <button class="setting-btn" id="quote-toggle" type="button" aria-pressed="true">
-          <span>网络每日一句</span>
-          <span id="quote-state">开</span>
+      <section class="setting-group" aria-labelledby="group-quote">
+        <h3 id="group-quote">每日一句</h3>
+        <button class="setting-btn setting-toggle" id="quote-toggle" type="button" role="switch" aria-checked="true">
+          <span class="setting-label">网络每日一句</span>
+          <span class="switch" aria-hidden="true"></span>
+          <span class="sr-only" id="quote-state">开</span>
         </button>
         <p class="setting-note">默认每天从「今日诗词」取一首古诗；取不到时自动回退到内置句子，离线也能用。点击页面上的句子可以换一句。</p>
       </section>
 
-      <section class="setting-group">
-        <h3>天气</h3>
+      <section class="setting-group" aria-labelledby="group-weather">
+        <h3 id="group-weather">天气</h3>
         <div class="setting-inline">
           <input class="setting-input" id="weather-city" type="text" maxlength="30" placeholder="城市（留空自动定位）" autocomplete="off">
-          <button class="setting-btn setting-btn-compact" id="weather-apply" type="button">应用</button>
+          <button class="setting-apply" id="weather-apply" type="button">应用</button>
         </div>
-        <button class="setting-btn" id="weather-toggle" type="button">
-          <span>天气显示</span>
-          <span id="weather-state">开</span>
+        <button class="setting-btn setting-toggle" id="weather-toggle" type="button" role="switch" aria-checked="true">
+          <span class="setting-label">天气显示</span>
+          <span class="switch" aria-hidden="true"></span>
+          <span class="sr-only" id="weather-state">开</span>
         </button>
         <p class="setting-note">天气来自 Open-Meteo；留空会用 IP 自动定位，地名会转成中文显示。位置/城市仅用于请求天气，可在上方关闭。</p>
       </section>
 
-      <section class="setting-group">
-        <h3>快捷方式</h3>
+      <section class="setting-group" aria-labelledby="group-shortcuts">
+        <h3 id="group-shortcuts">快捷方式</h3>
         <div class="setting-actions">
           <button class="setting-btn" id="import-bookmarks" type="button">
-            <span>从收藏夹导入</span>
-            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+            <span class="setting-label">从收藏夹导入</span>
+            <span class="row-icon" aria-hidden="true"><svg class="icon"><use href="#i-download"></use></svg></span>
           </button>
           <button class="setting-btn" id="restore-links" type="button">
-            <span>恢复默认列表</span>
-            <svg class="icon" aria-hidden="true"><use href="#i-restore"></use></svg>
+            <span class="setting-label">恢复默认列表</span>
+            <span class="row-icon" aria-hidden="true"><svg class="icon"><use href="#i-restore"></use></svg></span>
           </button>
-          <button class="setting-btn" id="clear-links" type="button">
-            <span>清空所有快捷方式</span>
-            <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+          <button class="setting-btn setting-btn-danger" id="clear-links" type="button">
+            <span class="setting-label">清空所有快捷方式</span>
+            <span class="row-icon" aria-hidden="true"><svg class="icon"><use href="#i-trash"></use></svg></span>
           </button>
         </div>
         <p class="setting-note">导入会先打开勾选列表，只添加你选中的站点。图标底色会参考本机缓存的网站图标主色，并统一明暗；不会额外发网络请求。</p>
       </section>
 
-      <section class="setting-group about">
-        <h3>关于</h3>
-        <p class="about-name">轻页 <span>v1.5.1</span></p>
-        <p class="setting-note">只有天气和「网络每日一句」会联网，两者都能在设置里关闭；其余全部本地渲染。图标和字体优先复用本机资源，页面代码仍无框架。</p>
+      <section class="setting-group about" aria-labelledby="group-about">
+        <h3 id="group-about">关于</h3>
+        <p class="about-name">轻页 <span>v1.5.3</span></p>
+        <p class="setting-note">天气、网络每日一句与必应每日一图会按需联网；粘贴壁纸链接后会加载你填写的图片地址。以上都能在设置里关闭或移除，其余全部本地渲染，本地壁纸只保存在这台浏览器。</p>
         <p class="setting-note">Edge 的收藏夹栏属于浏览器界面，扩展无法只在当前页隐藏；可以在 Edge 设置 → 外观 → 显示收藏夹栏里改为「从不」。</p>
       </section>
     </div>

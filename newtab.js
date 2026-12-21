@@ -30,10 +30,28 @@
     quoteOnline: true,
     openInNewTab: false,
     weatherEnabled: true,
-    weatherCity: ''
+    weatherCity: '',
+    wallpaperSource: 'none',
+    wallpaperUrl: '',
+    wallpaperName: '',
+    wallpaperBlur: 0,
+    wallpaperMask: 24,
+    wallpaperTone: 'auto',
+    wallpaperBingDate: '',
+    wallpaperBingUrl: '',
+    wallpaperBingTitle: ''
   };
   const THEMES = ['auto', 'light', 'dark'];
   const CLOCK_ALIGNS = ['left', 'center'];
+  const WALLPAPER_SOURCES = ['none', 'upload', 'url', 'bing'];
+  const WALLPAPER_TONES = ['auto', 'dark', 'light'];
+  const WALLPAPER_MAX_SIDE = 2560;
+  const WALLPAPER_MAX_PIXELS = 2560 * 1440;
+  const WALLPAPER_MAX_BYTES = 20 * 1024 * 1024;
+  const WALLPAPER_DB = 'lighttab-assets';
+  const WALLPAPER_STORE = 'wallpapers';
+  const WALLPAPER_KEY = 'current';
+  const BING_DAILY_ENDPOINT = 'https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=zh-CN';
   const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
   const WEATHER_LABELS = {
@@ -189,7 +207,11 @@
     dateKey: 0,
     quote: null,
     quoteStep: 0,
-    quoteTouched: false
+    quoteTouched: false,
+    wallpaperBusy: false,
+    wallpaperObjectUrl: '',
+    wallpaperShownUrl: '',
+    wallpaperLoadToken: 0
   };
 
   let els = {};
@@ -201,8 +223,8 @@
   let scrollTimer = null;
   let pageObserver = null;
 
-  const iconColorCache = new Map();
-  const iconColorPromises = new Map();
+  const iconCache = new Map();
+  const iconPromises = new Map();
 
   /* ---------- storage ---------- */
 
@@ -488,36 +510,14 @@
     return null;
   }
 
-  function extractFavoriteColor(url) {
+  function loadFaviconImage(src) {
     return new Promise((resolve) => {
-      if (!canFavicon) {
-        resolve(null);
-        return;
-      }
       const image = new Image();
-      let settled = false;
-      const finish = (value) => {
-        if (settled) return;
-        settled = true;
-        resolve(value);
-      };
-      const timer = window.setTimeout(() => finish(null), 1600);
-
-      image.onload = () => {
-        window.clearTimeout(timer);
-        try {
-          finish(sampleFavicon(image));
-        } catch (error) {
-          finish(null);
-        }
-      };
-      image.onerror = () => {
-        window.clearTimeout(timer);
-        finish(null);
-      };
-      image.src = chrome.runtime.getURL(
-        '/_favicon/?pageUrl=' + encodeURIComponent(url) + '&size=64'
-      );
+      image.decoding = 'async';
+      image.referrerPolicy = 'no-referrer';
+      image.onload = () => resolve(image);
+      image.onerror = () => resolve(null);
+      image.src = src;
     });
   }
 
@@ -525,51 +525,82 @@
     return chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(url) + '&size=64');
   }
 
-  function showFavicon(tile, url) {
+  async function resolveFavicon(url) {
+    if (!canFavicon) return null;
+
+    // The browser favicon API is fast and can be sampled for a matching tint,
+    // but it only knows sites already present in the local favicon database.
+    const nativeUrl = faviconURL(url);
+    const nativeImage = await loadFaviconImage(nativeUrl);
+    if (nativeImage) {
+      try {
+        const palette = sampleFavicon(nativeImage);
+        if (palette) return { src: nativeUrl, palette };
+      } catch (error) {
+        // A direct site icon may be cross-origin and therefore not readable.
+      }
+    }
+
+    // Uncached sites and the browser's monochrome fallback icon need a direct
+    // request. This goes only to the shortcut's own site, never to an icon API.
+    try {
+      const siteUrl = new URL(url);
+      if (siteUrl.protocol !== 'http:' && siteUrl.protocol !== 'https:') return null;
+      for (const path of ['/favicon.ico', '/apple-touch-icon.png']) {
+        const directSrc = new URL(path, siteUrl.origin).href;
+        const directImage = await loadFaviconImage(directSrc);
+        if (directImage) return { src: directSrc, palette: null };
+      }
+    } catch (error) {
+      // Invalid URLs are rejected by sanitizeLink; keep the letter fallback.
+    }
+    return null;
+  }
+
+  function showFavicon(tile, icon) {
     const box = $('.icon-box', tile);
     const image = $('.fav-icon', tile);
-    if (!box || !image) return;
-    if (!image.getAttribute('src')) {
-      image.addEventListener('error', () => box.classList.remove('has-favicon'), { once: true });
-      image.src = faviconURL(url);
-    }
-    box.classList.add('has-favicon');
+    if (!box || !image || !icon) return;
+    box.classList.remove('has-favicon');
+    image.onload = () => {
+      if (image.src === icon.src) box.classList.add('has-favicon');
+    };
+    image.onerror = () => box.classList.remove('has-favicon');
+    image.src = icon.src;
   }
 
   function applyFavoriteColor(tile, link) {
     const box = $('.icon-box', tile);
     if (!box) return;
 
-    if (iconColorCache.has(link.url)) {
-      const cached = iconColorCache.get(link.url);
+    if (iconCache.has(link.url)) {
+      const cached = iconCache.get(link.url);
       if (cached) {
-        applyPalette(box, cached);
-        showFavicon(tile, link.url);
+        if (cached.palette) applyPalette(box, cached.palette);
+        showFavicon(tile, cached);
       }
       return;
     }
 
-    let promise = iconColorPromises.get(link.url);
+    let promise = iconPromises.get(link.url);
     if (!promise) {
-      promise = extractFavoriteColor(link.url)
-        .then((palette) => {
-          iconColorCache.set(link.url, palette);
-          return palette;
+      promise = resolveFavicon(link.url)
+        .then((icon) => {
+          iconCache.set(link.url, icon);
+          return icon;
         })
         .catch(() => {
-          iconColorCache.set(link.url, null);
+          iconCache.set(link.url, null);
           return null;
         });
-      iconColorPromises.set(link.url, promise);
+      iconPromises.set(link.url, promise);
     }
 
-    promise.then((palette) => {
-      if (!palette || !tile.isConnected) return;
+    promise.then((icon) => {
+      if (!icon || !tile.isConnected) return;
       const currentBox = $('.icon-box', tile);
-      if (currentBox) {
-        applyPalette(currentBox, palette);
-        showFavicon(tile, link.url);
-      }
+      if (currentBox && icon.palette) applyPalette(currentBox, icon.palette);
+      showFavicon(tile, icon);
     });
   }
 
@@ -781,7 +812,7 @@
   function applySeconds(show) {
     state.settings.showSeconds = !!show;
     els.clockSeconds.hidden = !state.settings.showSeconds;
-    els.secondsToggle.setAttribute('aria-pressed', String(state.settings.showSeconds));
+    els.secondsToggle.setAttribute('aria-checked', String(state.settings.showSeconds));
     els.secondsState.textContent = state.settings.showSeconds ? '开' : '关';
     startClock();
   }
@@ -824,7 +855,7 @@
   function updateWeatherToggle() {
     const enabled = !!state.settings.weatherEnabled;
     els.weatherState.textContent = enabled ? '开' : '关';
-    els.weatherToggle.setAttribute('aria-pressed', String(enabled));
+    els.weatherToggle.setAttribute('aria-checked', String(enabled));
   }
 
   function renderWeather(data) {
@@ -1066,7 +1097,7 @@
   function updateQuoteToggle() {
     const enabled = !!state.settings.quoteOnline;
     els.quoteState.textContent = enabled ? '开' : '关';
-    els.quoteToggle.setAttribute('aria-pressed', String(enabled));
+    els.quoteToggle.setAttribute('aria-checked', String(enabled));
   }
 
   async function initQuote() {
@@ -1105,6 +1136,568 @@
     updateQuoteToggle();
     saveSettings();
     if (state.settings.quoteOnline) initQuote();
+  }
+
+  /* ---------- wallpaper ---------- */
+
+  function wallpaperError(message) {
+    const error = new Error(message);
+    error.userFacing = true;
+    return error;
+  }
+
+  function wallpaperClamp(value, min, max, fallback) {
+    const number = Number(value);
+    return Number.isFinite(number) ? clamp(Math.round(number), min, max) : fallback;
+  }
+
+  function normalizeWallpaperUrl(value) {
+    let text = String(value || '').trim();
+    if (!text) return null;
+    if (text.startsWith('//')) text = 'https:' + text;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(text)) return null;
+    let url;
+    try {
+      url = new URL(text);
+    } catch (error) {
+      return null;
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    if (url.username || url.password) return null;
+    if (url.href.length > 2048) return null;
+    return url.href;
+  }
+
+  function openWallpaperDb() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) {
+        reject(new Error('indexedDB unavailable'));
+        return;
+      }
+      let request;
+      try {
+        request = indexedDB.open(WALLPAPER_DB, 1);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(WALLPAPER_STORE)) db.createObjectStore(WALLPAPER_STORE);
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('indexedDB open failed'));
+      request.onblocked = () => reject(new Error('indexedDB blocked'));
+    });
+  }
+
+  async function readWallpaperAsset() {
+    const db = await openWallpaperDb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(WALLPAPER_STORE, 'readonly');
+        const request = tx.objectStore(WALLPAPER_STORE).get(WALLPAPER_KEY);
+        let value = null;
+        request.onsuccess = () => {
+          value = request.result || null;
+        };
+        request.onerror = () => reject(request.error || new Error('wallpaper read failed'));
+        tx.oncomplete = () => resolve(value && value.blob instanceof Blob ? value : null);
+        tx.onerror = () => reject(tx.error || request.error || new Error('wallpaper read failed'));
+        tx.onabort = () => reject(tx.error || new Error('wallpaper read aborted'));
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function writeWallpaperAsset(asset) {
+    const db = await openWallpaperDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(WALLPAPER_STORE, 'readwrite');
+        tx.objectStore(WALLPAPER_STORE).put(asset, WALLPAPER_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('wallpaper write failed'));
+        tx.onabort = () => reject(tx.error || new Error('wallpaper write aborted'));
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function removeWallpaperAsset() {
+    const db = await openWallpaperDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(WALLPAPER_STORE, 'readwrite');
+        tx.objectStore(WALLPAPER_STORE).delete(WALLPAPER_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('wallpaper remove failed'));
+        tx.onabort = () => reject(tx.error || new Error('wallpaper remove aborted'));
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  function preloadWallpaperImage(url, timeoutMs = 15000) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      let settled = false;
+      const timer = window.setTimeout(() => finish(false), timeoutMs);
+      function finish(ok) {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        image.onload = null;
+        image.onerror = null;
+        if (ok && image.naturalWidth > 0 && image.naturalHeight > 0) resolve();
+        else reject(new Error('wallpaper load failed'));
+      }
+      image.decoding = 'async';
+      image.referrerPolicy = 'no-referrer';
+      image.onload = () => finish(true);
+      image.onerror = () => finish(false);
+      image.src = url;
+    });
+  }
+
+  async function decodeWallpaperFile(file) {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        return await createImageBitmap(file, { imageOrientation: 'from-image' });
+      } catch (error) {
+        /* try the browser's regular image decoder */
+      }
+      try {
+        return await createImageBitmap(file);
+      } catch (error) {
+        /* fall through to <img> decoding */
+      }
+    }
+    return await new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(image);
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('decode failed'));
+      };
+      image.src = url;
+    });
+  }
+
+  async function processWallpaperFile(file) {
+    if (!file) throw wallpaperError('未选择图片。');
+    if (file.type && !file.type.startsWith('image/')) throw wallpaperError('请选择图片文件。');
+    if (file.size > WALLPAPER_MAX_BYTES) throw wallpaperError('图片超过 20 MB，请先压缩后再上传。');
+    let source = null;
+    let canvas = null;
+    try {
+      try {
+        source = await decodeWallpaperFile(file);
+      } catch (error) {
+        throw wallpaperError('无法读取这张图片，请换一张 JPG、PNG 或 WebP 试试。');
+      }
+      const width = source.width || source.naturalWidth || 0;
+      const height = source.height || source.naturalHeight || 0;
+      if (!width || !height) throw wallpaperError('无法读取图片尺寸，请换一张试试。');
+      const scale = Math.min(
+        1,
+        WALLPAPER_MAX_SIDE / Math.max(width, height),
+        Math.sqrt(WALLPAPER_MAX_PIXELS / (width * height))
+      );
+      const targetWidth = Math.max(1, Math.round(width * scale));
+      const targetHeight = Math.max(1, Math.round(height * scale));
+      canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const context = canvas.getContext('2d');
+      if (!context) throw wallpaperError('当前浏览器无法处理这张图片。');
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(source, 0, 0, targetWidth, targetHeight);
+      let blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.86));
+      if (!blob) blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      if (!blob) throw wallpaperError('图片处理失败，请换一张试试。');
+      return {
+        blob,
+        name: String(file.name || '本地图片').slice(0, 120),
+        width: targetWidth,
+        height: targetHeight
+      };
+    } finally {
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      if (source && typeof source.close === 'function') source.close();
+    }
+  }
+
+  function showWallpaper(url) {
+    const root = document.documentElement;
+    if (!url) {
+      els.wallpaper.hidden = true;
+      els.wallpaperLayer.style.backgroundImage = '';
+      root.dataset.wallpaper = 'off';
+      state.wallpaperShownUrl = '';
+      return;
+    }
+    const safe = String(url).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]/g, '');
+    els.wallpaperLayer.style.backgroundImage = 'url("' + safe + '")';
+    els.wallpaper.hidden = false;
+    root.dataset.wallpaper = 'on';
+    state.wallpaperShownUrl = url;
+  }
+
+  function applyWallpaperLook() {
+    if (!els.page) return;
+    const root = document.documentElement;
+    const blur = wallpaperClamp(state.settings.wallpaperBlur, 0, 24, 0);
+    const mask = wallpaperClamp(state.settings.wallpaperMask, 0, 80, DEFAULT_SETTINGS.wallpaperMask);
+    const tone = WALLPAPER_TONES.includes(state.settings.wallpaperTone) ? state.settings.wallpaperTone : 'auto';
+    state.settings.wallpaperBlur = blur;
+    state.settings.wallpaperMask = mask;
+    state.settings.wallpaperTone = tone;
+    root.style.setProperty('--wp-blur', blur + 'px');
+    root.style.setProperty('--wp-blur-scale', (1 + (blur / 24) * 0.12).toFixed(3));
+    root.style.setProperty('--wp-mask-alpha', (mask / 100).toFixed(2));
+    root.dataset.wallpaperMask = tone;
+    if (els.wallpaperBlur) {
+      els.wallpaperBlur.value = String(blur);
+      els.wallpaperBlur.style.setProperty('--fill', (blur / 24) * 100 + '%');
+      els.wallpaperBlurValue.textContent = blur + ' px';
+    }
+    if (els.wallpaperMask) {
+      els.wallpaperMask.value = String(mask);
+      els.wallpaperMask.style.setProperty('--fill', (mask / 80) * 100 + '%');
+      els.wallpaperMaskValue.textContent = mask + '%';
+    }
+    if (els.wallpaperMaskSeg) {
+      $$('[data-wallpaper-tone]', els.wallpaperMaskSeg).forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.wallpaperTone === tone));
+      });
+    }
+  }
+
+  function setWallpaperError(message) {
+    if (!els.wallpaperError) return;
+    els.wallpaperError.textContent = message || '';
+    els.wallpaperError.hidden = !message;
+  }
+
+  function updateWallpaperUi() {
+    if (!els.wallpaper) return;
+    const source = WALLPAPER_SOURCES.includes(state.settings.wallpaperSource) ? state.settings.wallpaperSource : 'none';
+    const busy = state.wallpaperBusy;
+    const active = source !== 'none';
+    els.wallpaperUpload.disabled = !!busy;
+    els.wallpaperBing.disabled = !!busy;
+    els.wallpaperUrlApply.disabled = !!busy;
+    els.wallpaperFile.disabled = !!busy;
+    els.wallpaperRemove.disabled = !!busy || !active;
+    els.wallpaperControls.inert = !!busy || !active;
+    els.wallpaperSwatch.dataset.source = source;
+    els.wallpaperBingLabel.textContent = busy === 'bing' ? '获取中…' : '必应每日';
+    els.wallpaperUpload.querySelector('.wallpaper-action-label').textContent = busy === 'upload' ? '处理中…' : '上传图片';
+    document.documentElement.dataset.wallpaperSource = source;
+    if (busy === 'upload') {
+      els.wallpaperMeta.textContent = '正在处理本地图片…';
+      els.wallpaperSub.textContent = '压缩后会保存在这台浏览器';
+      return;
+    }
+    if (busy === 'bing') {
+      els.wallpaperMeta.textContent = '正在获取必应每日一图…';
+      els.wallpaperSub.textContent = '稍等片刻';
+      return;
+    }
+    if (busy === 'url') {
+      els.wallpaperMeta.textContent = '正在加载图片链接…';
+      els.wallpaperSub.textContent = '会先验证图片是否能正常加载';
+      return;
+    }
+    if (busy === 'remove') {
+      els.wallpaperMeta.textContent = '正在移除壁纸…';
+      els.wallpaperSub.textContent = '恢复默认渐变背景';
+      return;
+    }
+    if (source === 'upload') {
+      els.wallpaperMeta.textContent = '本地图片';
+      els.wallpaperSub.textContent = (state.settings.wallpaperName || '本地图片') + ' · 仅保存在这台浏览器';
+    } else if (source === 'url') {
+      els.wallpaperMeta.textContent = '图片链接';
+      let label = state.settings.wallpaperUrl || '';
+      try {
+        const parsed = new URL(label);
+        label = parsed.hostname + (parsed.pathname !== '/' ? parsed.pathname : '');
+      } catch (error) {
+        /* keep the raw value */
+      }
+      els.wallpaperSub.textContent = label || '来自你填写的图片地址';
+    } else if (source === 'bing') {
+      els.wallpaperMeta.textContent = '必应每日一图';
+      const parts = [];
+      if (state.settings.wallpaperBingTitle) parts.push(state.settings.wallpaperBingTitle);
+      if (state.settings.wallpaperBingDate) parts.push(state.settings.wallpaperBingDate);
+      els.wallpaperSub.textContent = parts.length ? parts.join(' · ') : '来自 bing.com';
+    } else {
+      els.wallpaperMeta.textContent = '默认渐变背景';
+      els.wallpaperSub.textContent = '上传本地图片，或试试必应每日一图';
+    }
+  }
+
+  function setWallpaperBusy(busy) {
+    state.wallpaperBusy = busy || false;
+    updateWallpaperUi();
+  }
+
+  function commitRemoteWallpaper(patch, url) {
+    const previousSource = state.settings.wallpaperSource;
+    const previousObjectUrl = state.wallpaperObjectUrl;
+    state.wallpaperObjectUrl = '';
+    if (previousObjectUrl) URL.revokeObjectURL(previousObjectUrl);
+    Object.assign(state.settings, patch);
+    showWallpaper(url);
+    if (els.wallpaperUrl && state.settings.wallpaperSource !== 'url') els.wallpaperUrl.value = '';
+    updateWallpaperUi();
+    if (previousSource === 'upload') {
+      removeWallpaperAsset().catch(() => {});
+    }
+    return saveSettings();
+  }
+
+  async function applyBingDaily(options = {}) {
+    const auto = !!options.auto;
+    if (state.wallpaperBusy) return;
+    if (!auto) {
+      setWallpaperError('');
+      setWallpaperBusy('bing');
+    }
+    const token = ++state.wallpaperLoadToken;
+    try {
+      const data = await fetchJson(BING_DAILY_ENDPOINT);
+      const image = data && Array.isArray(data.images) ? data.images[0] : null;
+      let url = '';
+      if (image && image.url) {
+        try {
+          const parsed = new URL(image.url, 'https://www.bing.com/');
+          if (parsed.protocol === 'https:' && /(^|\.)bing\.com$/i.test(parsed.hostname)) url = parsed.href;
+        } catch (error) {
+          url = '';
+        }
+      }
+      if (!url) throw new Error('empty bing image');
+      if (token !== state.wallpaperLoadToken) return;
+      await preloadWallpaperImage(url, 15000);
+      if (token !== state.wallpaperLoadToken) return;
+      await commitRemoteWallpaper({
+        wallpaperSource: 'bing',
+        wallpaperBingUrl: url,
+        wallpaperBingDate: String(image.enddate || todayKey()),
+        wallpaperBingTitle: String(image.title || '').trim()
+      }, url);
+      setWallpaperError('');
+      if (!auto) showToast('已设为必应每日一图');
+    } catch (error) {
+      if (token !== state.wallpaperLoadToken) return;
+      if (!auto) setWallpaperError('必应每日一图获取失败，请检查网络后重试。');
+      else if (!state.wallpaperShownUrl) setWallpaperError('必应每日一图暂时获取失败，稍后会自动重试。');
+    } finally {
+      if (!auto && token === state.wallpaperLoadToken) setWallpaperBusy(false);
+    }
+  }
+
+  async function applyWallpaperUrl() {
+    if (state.wallpaperBusy) return;
+    const value = normalizeWallpaperUrl(els.wallpaperUrl.value);
+    if (!value) {
+      setWallpaperError('请输入有效的 http(s) 图片链接。');
+      els.wallpaperUrl.focus();
+      return;
+    }
+    setWallpaperError('');
+    setWallpaperBusy('url');
+    const token = ++state.wallpaperLoadToken;
+    try {
+      await preloadWallpaperImage(value, 15000);
+      if (token !== state.wallpaperLoadToken) return;
+      await commitRemoteWallpaper({ wallpaperSource: 'url', wallpaperUrl: value, wallpaperName: '' }, value);
+      els.wallpaperUrl.value = value;
+      setWallpaperError('');
+      showToast('已应用图片链接');
+    } catch (error) {
+      if (token !== state.wallpaperLoadToken) return;
+      setWallpaperError('图片加载失败，请检查链接是否可公开访问。');
+    } finally {
+      if (token === state.wallpaperLoadToken) setWallpaperBusy(false);
+    }
+  }
+
+  async function handleWallpaperFile() {
+    const file = els.wallpaperFile.files && els.wallpaperFile.files[0];
+    els.wallpaperFile.value = '';
+    if (!file || state.wallpaperBusy) return;
+    setWallpaperError('');
+    setWallpaperBusy('upload');
+    const token = ++state.wallpaperLoadToken;
+    let objectUrl = '';
+    try {
+      const processed = await processWallpaperFile(file);
+      if (token !== state.wallpaperLoadToken) return;
+      objectUrl = URL.createObjectURL(processed.blob);
+      try {
+        await preloadWallpaperImage(objectUrl, 15000);
+      } catch (error) {
+        throw wallpaperError('壁纸加载失败，请换一张图片试试。');
+      }
+      if (token !== state.wallpaperLoadToken) return;
+      try {
+        await writeWallpaperAsset({ ...processed, ts: Date.now() });
+      } catch (error) {
+        throw wallpaperError('本地壁纸保存失败，可能是浏览器存储空间不足。');
+      }
+      if (token !== state.wallpaperLoadToken) return;
+      const previousObjectUrl = state.wallpaperObjectUrl;
+      state.wallpaperObjectUrl = objectUrl;
+      objectUrl = '';
+      if (previousObjectUrl) URL.revokeObjectURL(previousObjectUrl);
+      Object.assign(state.settings, { wallpaperSource: 'upload', wallpaperName: processed.name });
+      showWallpaper(state.wallpaperObjectUrl);
+      els.wallpaperUrl.value = '';
+      updateWallpaperUi();
+      await saveSettings();
+      setWallpaperError('');
+      showToast('壁纸已更新');
+    } catch (error) {
+      if (token === state.wallpaperLoadToken) {
+        setWallpaperError(error && error.userFacing ? error.message : '壁纸处理失败，请换一张图片试试。');
+      }
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (token === state.wallpaperLoadToken) setWallpaperBusy(false);
+    }
+  }
+
+  async function removeWallpaper() {
+    if (state.wallpaperBusy || state.settings.wallpaperSource === 'none') return;
+    setWallpaperError('');
+    setWallpaperBusy('remove');
+    const token = ++state.wallpaperLoadToken;
+    try {
+      try {
+        await removeWallpaperAsset();
+      } catch (error) {
+        /* clearing the visible wallpaper still matters more than an orphaned blob */
+      }
+      if (token !== state.wallpaperLoadToken) return;
+      const previousObjectUrl = state.wallpaperObjectUrl;
+      state.wallpaperObjectUrl = '';
+      if (previousObjectUrl) URL.revokeObjectURL(previousObjectUrl);
+      Object.assign(state.settings, {
+        wallpaperSource: 'none',
+        wallpaperUrl: '',
+        wallpaperName: '',
+        wallpaperBingDate: '',
+        wallpaperBingUrl: '',
+        wallpaperBingTitle: ''
+      });
+      els.wallpaperUrl.value = '';
+      showWallpaper('');
+      updateWallpaperUi();
+      await saveSettings();
+      setWallpaperError('');
+      showToast('已恢复默认背景');
+    } finally {
+      if (token === state.wallpaperLoadToken) setWallpaperBusy(false);
+    }
+  }
+
+  async function initWallpaper() {
+    applyWallpaperLook();
+    if (state.settings.wallpaperSource === 'url') {
+      els.wallpaperUrl.value = state.settings.wallpaperUrl || '';
+    }
+    updateWallpaperUi();
+    const source = state.settings.wallpaperSource;
+    if (source === 'none') return;
+    const token = ++state.wallpaperLoadToken;
+
+    if (source === 'upload') {
+      let objectUrl = '';
+      try {
+        const asset = await readWallpaperAsset();
+        if (token !== state.wallpaperLoadToken) return;
+        if (!asset || !(asset.blob instanceof Blob)) throw new Error('missing wallpaper asset');
+        objectUrl = URL.createObjectURL(asset.blob);
+        await preloadWallpaperImage(objectUrl, 15000);
+        if (token !== state.wallpaperLoadToken) {
+          URL.revokeObjectURL(objectUrl);
+          return;
+        }
+        state.wallpaperObjectUrl = objectUrl;
+        objectUrl = '';
+        if (asset.name && asset.name !== state.settings.wallpaperName) {
+          state.settings.wallpaperName = String(asset.name);
+          saveSettings();
+        }
+        showWallpaper(state.wallpaperObjectUrl);
+        updateWallpaperUi();
+      } catch (error) {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        if (token !== state.wallpaperLoadToken) return;
+        Object.assign(state.settings, { wallpaperSource: 'none', wallpaperName: '' });
+        showWallpaper('');
+        updateWallpaperUi();
+        saveSettings();
+        setWallpaperError('本地壁纸读取失败，已恢复默认背景，请重新上传。');
+      }
+      return;
+    }
+
+    if (source === 'url') {
+      const url = normalizeWallpaperUrl(state.settings.wallpaperUrl);
+      if (!url) {
+        Object.assign(state.settings, { wallpaperSource: 'none', wallpaperUrl: '' });
+        updateWallpaperUi();
+        saveSettings();
+        return;
+      }
+      try {
+        await preloadWallpaperImage(url, 15000);
+        if (token !== state.wallpaperLoadToken) return;
+        showWallpaper(url);
+        updateWallpaperUi();
+      } catch (error) {
+        if (token !== state.wallpaperLoadToken) return;
+        setWallpaperError('壁纸加载失败，已暂时使用默认背景。');
+      }
+      return;
+    }
+
+    if (source === 'bing') {
+      const cached = normalizeWallpaperUrl(state.settings.wallpaperBingUrl);
+      let shown = false;
+      if (cached) {
+        try {
+          await preloadWallpaperImage(cached, 15000);
+          if (token !== state.wallpaperLoadToken) return;
+          showWallpaper(cached);
+          updateWallpaperUi();
+          shown = true;
+        } catch (error) {
+          /* the cached URL may have expired; fetch a fresh image below */
+        }
+      }
+      if (token !== state.wallpaperLoadToken) return;
+      if (!shown || state.settings.wallpaperBingDate !== todayKey()) {
+        applyBingDaily({ auto: true });
+      }
+    }
   }
 
   /* ---------- search engines ---------- */
@@ -1866,7 +2459,7 @@
   function keepFocusInDrawer(event) {
     if (event.key !== 'Tab') return;
     const items = $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', els.drawer)
-      .filter((element) => !element.disabled && element.offsetParent !== null);
+      .filter((element) => !element.disabled && !element.closest('[inert]') && element.offsetParent !== null);
     if (!items.length) return;
 
     const first = items[0];
@@ -2087,6 +2680,35 @@
       }
     });
 
+    els.wallpaperUpload.addEventListener('click', () => els.wallpaperFile.click());
+    els.wallpaperFile.addEventListener('change', handleWallpaperFile);
+    els.wallpaperBing.addEventListener('click', () => applyBingDaily());
+    els.wallpaperRemove.addEventListener('click', removeWallpaper);
+    els.wallpaperUrlApply.addEventListener('click', applyWallpaperUrl);
+    els.wallpaperUrl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        applyWallpaperUrl();
+      }
+    });
+    els.wallpaperBlur.addEventListener('input', () => {
+      state.settings.wallpaperBlur = wallpaperClamp(els.wallpaperBlur.value, 0, 24, DEFAULT_SETTINGS.wallpaperBlur);
+      applyWallpaperLook();
+    });
+    els.wallpaperBlur.addEventListener('change', saveSettings);
+    els.wallpaperMask.addEventListener('input', () => {
+      state.settings.wallpaperMask = wallpaperClamp(els.wallpaperMask.value, 0, 80, DEFAULT_SETTINGS.wallpaperMask);
+      applyWallpaperLook();
+    });
+    els.wallpaperMask.addEventListener('change', saveSettings);
+    els.wallpaperMaskSeg.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-wallpaper-tone]');
+      if (!button || !WALLPAPER_TONES.includes(button.dataset.wallpaperTone)) return;
+      state.settings.wallpaperTone = button.dataset.wallpaperTone;
+      applyWallpaperLook();
+      saveSettings();
+    });
+
     els.importBookmarks.addEventListener('click', openImportPicker);
     els.restoreLinks.addEventListener('click', restoreDefaultLinks);
     els.clearLinks.addEventListener('click', clearLinks);
@@ -2263,6 +2885,25 @@
       secondsState: $('#seconds-state'),
       quoteToggle: $('#quote-toggle'),
       quoteState: $('#quote-state'),
+      wallpaper: $('#wallpaper'),
+      wallpaperLayer: $('#wallpaper-layer'),
+      wallpaperMeta: $('#wallpaper-meta'),
+      wallpaperSub: $('#wallpaper-sub'),
+      wallpaperSwatch: $('#wallpaper-swatch'),
+      wallpaperUpload: $('#wallpaper-upload'),
+      wallpaperBing: $('#wallpaper-bing'),
+      wallpaperBingLabel: $('#wallpaper-bing .wallpaper-action-label'),
+      wallpaperRemove: $('#wallpaper-remove'),
+      wallpaperFile: $('#wallpaper-file'),
+      wallpaperUrl: $('#wallpaper-url'),
+      wallpaperUrlApply: $('#wallpaper-url-apply'),
+      wallpaperError: $('#wallpaper-error'),
+      wallpaperControls: $('#wallpaper-controls'),
+      wallpaperBlur: $('#wallpaper-blur'),
+      wallpaperBlurValue: $('#wallpaper-blur-value'),
+      wallpaperMask: $('#wallpaper-mask'),
+      wallpaperMaskValue: $('#wallpaper-mask-value'),
+      wallpaperMaskSeg: $('#wallpaper-mask-seg'),
       importBookmarks: $('#import-bookmarks'),
       restoreLinks: $('#restore-links'),
       clearLinks: $('#clear-links'),
@@ -2300,6 +2941,17 @@
     if (typeof state.settings.showSeconds !== 'boolean') state.settings.showSeconds = DEFAULT_SETTINGS.showSeconds;
     if (typeof state.settings.quoteOnline !== 'boolean') state.settings.quoteOnline = DEFAULT_SETTINGS.quoteOnline;
     if (typeof state.settings.openInNewTab !== 'boolean') state.settings.openInNewTab = DEFAULT_SETTINGS.openInNewTab;
+    if (!WALLPAPER_SOURCES.includes(state.settings.wallpaperSource)) state.settings.wallpaperSource = DEFAULT_SETTINGS.wallpaperSource;
+    if (!WALLPAPER_TONES.includes(state.settings.wallpaperTone)) state.settings.wallpaperTone = DEFAULT_SETTINGS.wallpaperTone;
+    state.settings.wallpaperBlur = wallpaperClamp(state.settings.wallpaperBlur, 0, 24, DEFAULT_SETTINGS.wallpaperBlur);
+    state.settings.wallpaperMask = wallpaperClamp(state.settings.wallpaperMask, 0, 80, DEFAULT_SETTINGS.wallpaperMask);
+    ['wallpaperUrl', 'wallpaperName', 'wallpaperBingDate', 'wallpaperBingUrl', 'wallpaperBingTitle'].forEach((key) => {
+      if (typeof state.settings[key] !== 'string') state.settings[key] = DEFAULT_SETTINGS[key];
+    });
+    if (state.settings.wallpaperSource === 'url' && !normalizeWallpaperUrl(state.settings.wallpaperUrl)) {
+      state.settings.wallpaperSource = 'none';
+      state.settings.wallpaperUrl = '';
+    }
 
     const storedLinks = await storageGet('links');
     if (Array.isArray(storedLinks)) {
@@ -2341,6 +2993,7 @@
     bindEvents();
     initQuote();
     initWeather();
+    initWallpaper();
 
     if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
       window.setTimeout(() => {

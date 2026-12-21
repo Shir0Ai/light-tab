@@ -1,0 +1,13 @@
+dist/
+*.pem
+*.crx
+*.zip
+*.zip.tmp
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+.claude/settings.local.json

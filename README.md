@@ -2,33 +2,33 @@
 
 一个无框架的 Chromium 新标签页扩展。目标是：**打开快、看得清、动得顺、占得少**。
 
-[!\[版本](https://img.shields.io/badge/version-1.5.3-0f766e?style=flat-square)](https://github.com/Shir0Ai/light-tab/releases)
-[!\[许可证](https://img.shields.io/badge/license-MIT-0f766e?style=flat-square)](LICENSE)
-[!\[Chromium](https://img.shields.io/badge/Chromium-111%2B-0f766e?style=flat-square)](manifest.json)
+[![版本](https://img.shields.io/badge/version-1.5.3-0f766e?style=flat-square)](https://github.com/Shir0Ai/light-tab/releases)
+[![许可证](https://img.shields.io/badge/license-MIT-0f766e?style=flat-square)](LICENSE)
+[![Chromium](https://img.shields.io/badge/Chromium-111%2B-0f766e?style=flat-square)](manifest.json)
 
 ## 界面预览
 
-|浅色主题|深色主题|
-|:-:|:-:|
-|[!\[轻页浅色主题](screenshots/light.png)](screenshots/light.png)|[!\[轻页深色主题](screenshots/dark.png)](screenshots/dark.png)|
-|**个性壁纸 · 液态玻璃快捷方式**|**全新设置面板**|
-|[!\[壁纸效果](screenshots/wallpaper.png)](screenshots/wallpaper.png)|[!\[设置面板](screenshots/settings.png)](screenshots/settings.png)|
+| 浅色主题 | 深色主题 |
+| :---: | :---: |
+| [![轻页浅色主题](screenshots/light.png)](screenshots/light.png) | [![轻页深色主题](screenshots/dark.png)](screenshots/dark.png) |
+| **个性壁纸 · 液态玻璃快捷方式** | **全新设置面板** |
+| [![壁纸效果](screenshots/wallpaper.png)](screenshots/wallpaper.png) | [![设置面板](screenshots/settings.png)](screenshots/settings.png) |
 
 > 点击图片可查看大图。
 
 ## 特性
 
-* **横排时钟**：小时使用主题色，分钟使用描边；数字按实际墨迹分配间距，可显示秒。
-* **两种对齐方式**：时钟与快捷方式可靠左或居中；居中时只按「时 + 分」计算中轴。
-* **搜索与快捷方式**：支持百度、必应、Google、DuckDuckGo；快捷方式可添加、编辑、拖动排序和分页。
-* **网站图标**：优先读取浏览器本机 favicon 缓存并提取底色；缓存不可用时请求目标网站自身的 `/favicon.ico` 或 `/apple-touch-icon.png`，不经过第三方图标服务。
-* **主题**：浅色、深色或跟随系统。
-* **个性壁纸**：上传本地图片、粘贴图片链接，或一键切换必应每日一图；支持模糊、遮罩强度与遮罩色调调节。本地壁纸压缩后只保存在本机浏览器中。
-* **全新设置面板**：分组卡片、分段选择与滑杆组成的新版设置栏；快捷方式图标升级为液态玻璃材质，壁纸模式下文字与控件自动适配，保持可读。
-* **天气**：自动定位或手动填写城市，中文地名、天气图标与本地缓存。
-* **每日一句**：内置 85 条诗词格言，可在线获取今日诗词。
-* **收藏夹导入**：仅在主动点击导入时申请可选权限，支持勾选。
-* **打开方式**：快捷方式与搜索可选择在当前页或新标签页打开。
+- **横排时钟**：小时使用主题色，分钟使用描边；数字按实际墨迹分配间距，可显示秒。
+- **两种对齐方式**：时钟与快捷方式可靠左或居中；居中时只按「时 + 分」计算中轴。
+- **搜索与快捷方式**：支持必应、百度、Google、知乎、哔哩哔哩和 GitHub；快捷方式可添加、编辑、拖动排序和分页。
+- **网站图标**：优先读取浏览器本机 favicon 缓存并提取底色；缓存不可用时请求目标网站自身的 `/favicon.ico` 或 `/apple-touch-icon.png`，不经过第三方图标服务。
+- **主题**：浅色、深色或跟随系统。
+- **个性壁纸**：上传本地图片、粘贴图片链接，或一键切换必应每日一图；支持模糊、遮罩强度与遮罩色调调节。本地壁纸压缩后只保存在本机浏览器中。
+- **全新设置面板**：分组卡片、分段选择与滑杆组成的新版设置栏；快捷方式图标升级为液态玻璃材质，壁纸模式下文字与控件自动适配，保持可读。
+- **天气**：自动定位或手动填写城市，中文地名、天气图标与本地缓存。
+- **每日一句**：内置 85 条诗词格言，可在线获取今日诗词。
+- **收藏夹导入**：仅在主动点击导入时申请可选权限，支持勾选。
+- **打开方式**：快捷方式与搜索可选择在当前页或新标签页打开。
 
 ## 安装
 
@@ -49,24 +49,24 @@
 
 ## 使用
 
-* **添加 / 编辑**：点击「添加」；点击「整理」后可拖动排序，点击图标编辑，点击 `×` 删除。
-* **搜索**：`Enter` 按设置打开，`Ctrl + Enter` 始终在新标签页搜索。
-* **翻页**：底部圆点、左右箭头、键盘 `←` / `→` 或触摸板横向滑动。
-* **设置**：右上角设置按钮可调整外观、壁纸、时钟位置、秒、打开方式、每日一句与天气。
-* **壁纸**：在「设置 → 壁纸」中上传本地图片、粘贴 `http(s)` 图片链接，或点击「必应每日」；拖动滑杆即可实时调整模糊、遮罩强度与色调（自动 / 深色 / 浅色）。上传的本地图片会压缩为 WebP（最长边不超过 2560 像素）并保存在浏览器 IndexedDB 中，不会上传；点击「移除」会同时清除已保存的本地图片。
-* **升级解压版**：用新版本文件覆盖原目录，在扩展页点击「重新加载」。快捷方式和设置保存在扩展 ID 下，不会因覆盖文件而丢失。
+- **添加 / 编辑**：点击「添加」；点击「整理」后可拖动排序，点击图标编辑，点击 `×` 删除。
+- **搜索**：`Enter` 按设置打开，`Ctrl + Enter` 始终在新标签页搜索。
+- **翻页**：底部圆点、左右箭头、键盘 `←` / `→` 或触摸板横向滑动。
+- **设置**：右上角设置按钮可调整外观、壁纸、时钟位置、秒、打开方式、每日一句与天气。
+- **壁纸**：在「设置 → 壁纸」中上传本地图片、粘贴 `http(s)` 图片链接，或点击「必应每日」；拖动滑杆即可实时调整模糊、遮罩强度与色调（自动 / 深色 / 浅色）。上传的本地图片会压缩为 WebP（最长边不超过 2560 像素）并保存在浏览器 IndexedDB 中，不会上传；点击「移除」会同时清除已保存的本地图片。
+- **升级解压版**：用新版本文件覆盖原目录，在扩展页点击「重新加载」。快捷方式和设置保存在扩展 ID 下，不会因覆盖文件而丢失。
 
 ## 权限与隐私
 
-|权限|用途|
-|-|-|
-|`storage`|保存快捷方式、设置和缓存|
-|`favicon`|读取浏览器本机网站图标缓存|
-|`bookmarks`（可选）|仅在主动导入时读取收藏夹|
-|`https://api.open-meteo.com/\*`|天气数据|
-|`https://geocoding-api.open-meteo.com/\*`|中文地名解析|
-|`https://ipwho.is/\*`|自动定位|
-|`https://www.bing.com/\*`|获取并加载必应每日一图|
+| 权限 | 用途 |
+| --- | --- |
+| `storage` | 保存快捷方式、设置和缓存 |
+| `favicon` | 读取浏览器本机网站图标缓存 |
+| `bookmarks`（可选） | 仅在主动导入时读取收藏夹 |
+| `https://api.open-meteo.com/*` | 天气数据 |
+| `https://geocoding-api.open-meteo.com/*` | 中文地名解析 |
+| `https://ipwho.is/*` | 自动定位 |
+| `https://www.bing.com/*` | 获取并加载必应每日一图 |
 
 每日一句通过 CORS 请求今日诗词，不新增 host 权限。网站图标缓存不可用时，只向快捷方式所属网站请求 `/favicon.ico` 或 `/apple-touch-icon.png`；不使用第三方图标服务。选择必应每日一图后，扩展会请求必应接口获取当日图片地址并加载该图片；使用图片链接时，扩展直接加载你填写的地址。本地图片只在本机读取和保存。
 
@@ -83,33 +83,53 @@ light-tab/
 ├── .github/workflows/release.yml
 ├── icons/
 ├── screenshots/
-├── scripts/build\_release.py
+├── scripts/
+│   ├── build_release.py
+│   ├── build_release.ps1
+│   ├── make-icons.ps1
+│   └── verify_project.ps1
 ├── manifest.json
 ├── newtab.html
 ├── newtab.css
 ├── newtab.js
 ├── theme-init.js
+├── CLAUDE.md
 ├── CHANGELOG.md
 ├── PRIVACY.md
-├── RELEASE\_NOTES.md
+├── RELEASE_NOTES.md
 └── LICENSE
 ```
 
+`dist/` 为生成的发布包目录，已被 `.gitignore` 忽略。
+
+发布前可先运行一致性检查（版本号、脚本引用的 DOM、发布包与源码是否一致）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify_project.ps1
+```
+
+图标由 `scripts/make-icons.ps1` 生成到 `icons/`。
+
 ## 发布
 
-更新 `manifest.json` 与 `CHANGELOG.md` 中的版本，然后运行：
+同步 `manifest.json`、`newtab.html`（关于页版本）、`README.md` 徽章、`CHANGELOG.md` 与 `RELEASE_NOTES.md` 中的版本，然后运行：
 
 ```sh
-python scripts/build\_release.py
+python scripts/build_release.py
+```
+
+没有 Python 3 时，可使用文件清单相同的 PowerShell 版本：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_release.ps1
 ```
 
 生成文件位于 `dist/light-tab-<version>.zip`，只包含扩展运行所需文件，不包含截图、CI 或开发脚本。
 
 在 GitHub 发布名为 `v<version>` 的 Release 后，Actions 会自动校验版本、构建 zip 并附加到 Release。
 
-当前版本的 GitHub Release 标题与正文见 [RELEASE\_NOTES.md](RELEASE_NOTES.md)，可直接复制到 Release 编辑页。
+当前版本的 GitHub Release 标题与正文见 [RELEASE_NOTES.md](RELEASE_NOTES.md)，可直接复制到 Release 编辑页。
 
 ## 许可
 
 [MIT](LICENSE)
-
