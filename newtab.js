@@ -24,6 +24,7 @@
 
   const DEFAULT_SETTINGS = {
     theme: 'auto',
+    palette: 'gemini',
     engine: 'bing',
     clockAlign: 'left',
     showSeconds: true,
@@ -39,19 +40,98 @@
     wallpaperTone: 'auto',
     wallpaperBingDate: '',
     wallpaperBingUrl: '',
-    wallpaperBingTitle: ''
+    wallpaperBingTitle: '',
+    wallpaperAnimeDate: '',
+    wallpaperAnimeUrl: ''
   };
   const THEMES = ['auto', 'light', 'dark'];
+  const PALETTES = ['gemini', 'deepseek', 'claude', 'gpt'];
   const CLOCK_ALIGNS = ['left', 'center'];
-  const WALLPAPER_SOURCES = ['none', 'upload', 'url', 'bing'];
+  const GITHUB_RELEASES_API = 'https://api.github.com/repos/Shir0Ai/light-tab/releases/latest';
+  const GITHUB_RELEASES_PAGE = 'https://github.com/Shir0Ai/light-tab/releases';
+  const APP_VERSION_FALLBACK = '1.5.4';
+  const WALLPAPER_SOURCES = ['none', 'upload', 'url', 'bing', 'anime'];
   const WALLPAPER_TONES = ['auto', 'dark', 'light'];
   const WALLPAPER_MAX_SIDE = 2560;
   const WALLPAPER_MAX_PIXELS = 2560 * 1440;
   const WALLPAPER_MAX_BYTES = 20 * 1024 * 1024;
   const WALLPAPER_DB = 'lighttab-assets';
+  const ASSETS_DB_VERSION = 2;
   const WALLPAPER_STORE = 'wallpapers';
   const WALLPAPER_KEY = 'current';
+  const ICON_STORE = 'icons';
+  const ICON_CACHE_TTL = 30 * 24 * 60 * 60 * 1000;
+  const ICON_CACHE_VERSION = 1;
+  const ICON_FETCH_TIMEOUT = 5000;
   const BING_DAILY_ENDPOINT = 'https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=zh-CN';
+  const ANIME_DAILY_ENDPOINTS = [
+    'https://t.alcy.cc/pc?json',
+    'https://www.loliapi.com/acg/pc/?type=url'
+  ];
+
+  // Common sites mapped to Simple Icons slugs + brand colors for crisp vector app icons
+  const BRAND_ICONS = {
+    'baidu.com': { slug: 'baidu', color: '#2932e1' },
+    'bilibili.com': { slug: 'bilibili', color: '#00a1d6' },
+    'zhihu.com': { slug: 'zhihu', color: '#0066ff' },
+    'xiaohongshu.com': { slug: 'xiaohongshu', color: '#ff2442' },
+    'weibo.com': { slug: 'sinaweibo', color: '#e6162d' },
+    'douban.com': { slug: 'douban', color: '#007722' },
+    'taobao.com': { slug: 'taobao', color: '#ff5000' },
+    'tmall.com': { slug: 'taobao', color: '#ff0036' },
+    'douyin.com': { slug: 'tiktok', color: '#161823' },
+    'tiktok.com': { slug: 'tiktok', color: '#161823' },
+    'wechat.com': { slug: 'wechat', color: '#07c160' },
+    'weixin.qq.com': { slug: 'wechat', color: '#07c160' },
+    'qq.com': { slug: 'tencentqq', color: '#12b7f5' },
+    'juejin.cn': { slug: 'juejin', color: '#1e80ff' },
+    'csdn.net': { slug: 'csdn', color: '#fc5531' },
+    'gitee.com': { slug: 'gitee', color: '#c71d23' },
+    'music.163.com': { slug: 'neteasecloudmusic', color: '#dd001b' },
+    'aliyun.com': { slug: 'alibabacloud', color: '#ff6a00' },
+    'mi.com': { slug: 'xiaomi', color: '#ff6900' },
+    'oppo.com': { slug: 'oppo', color: '#1b8b53' },
+    'yuque.com': { slug: 'yuque', color: '#00b96b' },
+    'feishu.cn': { slug: 'lark', color: '#3370ff' },
+    'github.com': { slug: 'github', color: '#181717' },
+    'gitlab.com': { slug: 'gitlab', color: '#fc6d26' },
+    'google.com': { slug: 'google', color: '#4285f4' },
+    'mail.google.com': { slug: 'gmail', color: '#ea4335' },
+    'drive.google.com': { slug: 'googledrive', color: '#1a73e8' },
+    'gemini.google.com': { slug: 'googlegemini', color: '#4285f4' },
+    'youtube.com': { slug: 'youtube', color: '#ff0000' },
+    'x.com': { slug: 'x', color: '#14171a' },
+    'twitter.com': { slug: 'x', color: '#14171a' },
+    'reddit.com': { slug: 'reddit', color: '#ff4500' },
+    'notion.so': { slug: 'notion', color: '#191919' },
+    'notion.site': { slug: 'notion', color: '#191919' },
+    'figma.com': { slug: 'figma', color: '#a259ff' },
+    'openai.com': { slug: 'openai', color: '#10a37f' },
+    'chatgpt.com': { slug: 'openai', color: '#10a37f' },
+    'claude.ai': { slug: 'anthropic', color: '#d97757' },
+    'vercel.com': { slug: 'vercel', color: '#111111' },
+    'cloudflare.com': { slug: 'cloudflare', color: '#f38020' },
+    'docker.com': { slug: 'docker', color: '#2496ed' },
+    'npmjs.com': { slug: 'npm', color: '#cb3837' },
+    'developer.mozilla.org': { slug: 'mdnwebdocs', color: '#1b1b1b' },
+    'stackoverflow.com': { slug: 'stackoverflow', color: '#f58025' },
+    'wikipedia.org': { slug: 'wikipedia', color: '#333333' },
+    'steampowered.com': { slug: 'steam', color: '#1b2838' },
+    'discord.com': { slug: 'discord', color: '#5865f2' },
+    'telegram.org': { slug: 'telegram', color: '#26a5e4' },
+    'spotify.com': { slug: 'spotify', color: '#1db954' },
+    'apple.com': { slug: 'apple', color: '#1d1d1f' },
+    'microsoft.com': { slug: 'microsoft', color: '#0078d4' },
+    'bing.com': { slug: 'microsoftbing', color: '#008373' },
+    'linkedin.com': { slug: 'linkedin', color: '#0a66c2' },
+    'twitch.tv': { slug: 'twitch', color: '#9146ff' },
+    'pinterest.com': { slug: 'pinterest', color: '#bd081c' },
+    'netflix.com': { slug: 'netflix', color: '#e50914' },
+    'amazon.com': { slug: 'amazon', color: '#ff9900' },
+    'linear.app': { slug: 'linear', color: '#5e6ad2' },
+    'supabase.com': { slug: 'supabase', color: '#3ecf8e' },
+    'huggingface.co': { slug: 'huggingface', color: '#ff9d00' }
+  };
   const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
   const WEATHER_LABELS = {
@@ -263,6 +343,25 @@
         localStorage.setItem('lighttab.' + key, JSON.stringify(value));
       } catch (error) {
         /* ignore quota / disabled storage */
+      }
+      resolve();
+    });
+  }
+
+  function storageRemove(key) {
+    return new Promise((resolve) => {
+      if (canStorage) {
+        try {
+          chrome.storage.local.remove(key, () => resolve());
+        } catch (error) {
+          resolve();
+        }
+        return;
+      }
+      try {
+        localStorage.removeItem('lighttab.' + key);
+      } catch (error) {
+        /* ignore */
       }
       resolve();
     });
@@ -525,35 +624,221 @@
     return chrome.runtime.getURL('/_favicon/?pageUrl=' + encodeURIComponent(url) + '&size=64');
   }
 
-  async function resolveFavicon(url) {
-    if (!canFavicon) return null;
+  function normalizeIconHost(hostname) {
+    return String(hostname || '').toLowerCase().replace(/^www\./, '');
+  }
 
-    // The browser favicon API is fast and can be sampled for a matching tint,
-    // but it only knows sites already present in the local favicon database.
-    const nativeUrl = faviconURL(url);
-    const nativeImage = await loadFaviconImage(nativeUrl);
-    if (nativeImage) {
-      try {
-        const palette = sampleFavicon(nativeImage);
-        if (palette) return { src: nativeUrl, palette };
-      } catch (error) {
-        // A direct site icon may be cross-origin and therefore not readable.
-      }
+  function matchBrandIcon(host) {
+    if (!host) return null;
+    if (BRAND_ICONS[host]) return BRAND_ICONS[host];
+    const parts = host.split('.');
+    for (let index = 1; index <= parts.length - 2; index += 1) {
+      const candidate = parts.slice(index).join('.');
+      if (BRAND_ICONS[candidate]) return BRAND_ICONS[candidate];
     }
+    return null;
+  }
 
-    // Uncached sites and the browser's monochrome fallback icon need a direct
-    // request. This goes only to the shortcut's own site, never to an icon API.
+  async function fetchWithTimeout(url, timeoutMs = ICON_FETCH_TIMEOUT, cacheMode = 'force-cache') {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const siteUrl = new URL(url);
-      if (siteUrl.protocol !== 'http:' && siteUrl.protocol !== 'https:') return null;
-      for (const path of ['/favicon.ico', '/apple-touch-icon.png']) {
-        const directSrc = new URL(path, siteUrl.origin).href;
-        const directImage = await loadFaviconImage(directSrc);
-        if (directImage) return { src: directSrc, palette: null };
+      return await fetch(url, { signal: controller.signal, cache: cacheMode, referrerPolicy: 'no-referrer' });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+      reader.onerror = () => reject(reader.error || new Error('blob read failed'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function readCachedIcon(host) {
+    if (!host) return null;
+    try {
+      const db = await openWallpaperDb();
+      try {
+        return await new Promise((resolve) => {
+          if (!db.objectStoreNames.contains(ICON_STORE)) {
+            resolve(null);
+            return;
+          }
+          const tx = db.transaction(ICON_STORE, 'readonly');
+          const req = tx.objectStore(ICON_STORE).get(host);
+          let value = null;
+          req.onsuccess = () => {
+            value = req.result || null;
+          };
+          tx.oncomplete = () => {
+            if (
+              value &&
+              typeof value.src === 'string' &&
+              value.version === ICON_CACHE_VERSION &&
+              Date.now() - Number(value.savedAt || 0) < ICON_CACHE_TTL
+            ) {
+              resolve({
+                src: value.src,
+                isBrand: Boolean(value.isBrand),
+                brandColor: typeof value.brandColor === 'string' ? value.brandColor : '',
+                palette: null
+              });
+            } else {
+              resolve(null);
+            }
+          };
+          tx.onerror = () => resolve(null);
+          tx.onabort = () => resolve(null);
+        });
+      } finally {
+        db.close();
       }
     } catch (error) {
-      // Invalid URLs are rejected by sanitizeLink; keep the letter fallback.
+      return null;
     }
+  }
+
+  async function writeCachedIcon(host, icon) {
+    if (!host || !icon || !icon.src) return;
+    try {
+      const db = await openWallpaperDb();
+      try {
+        await new Promise((resolve) => {
+          if (!db.objectStoreNames.contains(ICON_STORE)) {
+            resolve();
+            return;
+          }
+          const tx = db.transaction(ICON_STORE, 'readwrite');
+          tx.objectStore(ICON_STORE).put(
+            {
+              src: icon.src,
+              isBrand: Boolean(icon.isBrand),
+              brandColor: icon.brandColor || '',
+              version: ICON_CACHE_VERSION,
+              savedAt: Date.now()
+            },
+            host
+          );
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+        });
+      } finally {
+        db.close();
+      }
+    } catch (error) {
+      // Ignore cache write failures; the icon is still shown from memory.
+    }
+  }
+
+  async function fetchBrandSvg(brand) {
+    const sources = [
+      { url: 'https://cdn.simpleicons.org/' + encodeURIComponent(brand.slug) + '/ffffff', needsFill: false },
+      { url: 'https://cdn.jsdelivr.net/npm/simple-icons@14/icons/' + encodeURIComponent(brand.slug) + '.svg', needsFill: true }
+    ];
+    for (const source of sources) {
+      try {
+        const res = await fetchWithTimeout(source.url);
+        if (!res.ok) continue;
+        let text = await res.text();
+        if (!text || text.length > 65536 || !/<svg[\s>]/i.test(text)) continue;
+        if (source.needsFill && !/fill=/i.test(text)) {
+          text = text.replace(/<svg\b/i, '<svg fill="#ffffff"');
+        }
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
+      } catch (error) {
+        // Try next CDN mirror.
+      }
+    }
+    return null;
+  }
+
+  async function fetchRemoteIconDataUrl(url) {
+    try {
+      const res = await fetchWithTimeout(url);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      if (!blob || !blob.size || blob.size > 512 * 1024) return null;
+      if (blob.type && !blob.type.startsWith('image/')) return null;
+      const dataUrl = await blobToDataUrl(blob);
+      if (!dataUrl) return null;
+      const img = await loadFaviconImage(dataUrl);
+      if (!img || img.naturalWidth < 32 || img.naturalHeight < 32) return null;
+      return dataUrl;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async function resolveFavicon(url) {
+    let siteUrl;
+    try {
+      siteUrl = new URL(url);
+      if (siteUrl.protocol !== 'http:' && siteUrl.protocol !== 'https:') return null;
+    } catch (error) {
+      return null;
+    }
+
+    const host = normalizeIconHost(siteUrl.hostname);
+
+    // 1. Local IndexedDB cache (instant, 0 network requests)
+    const cached = await readCachedIcon(host);
+    if (cached) return cached;
+
+    // 2. Simple Icons brand vector library (crisp SVG + brand color plate)
+    const brand = matchBrandIcon(host);
+    if (brand) {
+      const svgDataUrl = await fetchBrandSvg(brand);
+      if (svgDataUrl) {
+        const result = { src: svgDataUrl, isBrand: true, brandColor: brand.color, palette: null };
+        writeCachedIcon(host, result);
+        return result;
+      }
+    }
+
+    // 3. Third-party HD icon libraries (128px+ PNG/SVG, cached locally)
+    const hdSources = [
+      'https://icon.horse/icon/' + encodeURIComponent(host),
+      'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=128'
+    ];
+    for (const src of hdSources) {
+      const dataUrl = await fetchRemoteIconDataUrl(src);
+      if (dataUrl) {
+        const result = { src: dataUrl, isBrand: false, brandColor: '', palette: null };
+        writeCachedIcon(host, result);
+        return result;
+      }
+    }
+
+    // 4. Direct high-res apple-touch-icon on the target site
+    const touchSrc = new URL('/apple-touch-icon.png', siteUrl.origin).href;
+    const touchImage = await loadFaviconImage(touchSrc);
+    if (touchImage && touchImage.naturalWidth >= 32) {
+      return { src: touchSrc, isBrand: false, brandColor: '', palette: null };
+    }
+
+    // 5. Browser local favicon cache & /favicon.ico fallback
+    if (canFavicon) {
+      const nativeUrl = faviconURL(url);
+      const nativeImage = await loadFaviconImage(nativeUrl);
+      if (nativeImage) {
+        try {
+          const palette = sampleFavicon(nativeImage);
+          if (palette) return { src: nativeUrl, isBrand: false, brandColor: '', palette };
+        } catch (error) {
+          // Cross-origin canvas read failure.
+        }
+      }
+    }
+
+    const icoSrc = new URL('/favicon.ico', siteUrl.origin).href;
+    const icoImage = await loadFaviconImage(icoSrc);
+    if (icoImage) return { src: icoSrc, isBrand: false, brandColor: '', palette: null };
+
     return null;
   }
 
@@ -562,10 +847,19 @@
     const image = $('.fav-icon', tile);
     if (!box || !image || !icon) return;
     box.classList.remove('has-favicon');
+    box.classList.toggle('is-brand', Boolean(icon.isBrand));
+    if (icon.isBrand && icon.brandColor) {
+      box.style.setProperty('--brand-bg', icon.brandColor);
+    } else {
+      box.style.removeProperty('--brand-bg');
+    }
     image.onload = () => {
       if (image.src === icon.src) box.classList.add('has-favicon');
     };
-    image.onerror = () => box.classList.remove('has-favicon');
+    image.onerror = () => {
+      box.classList.remove('has-favicon', 'is-brand');
+      box.style.removeProperty('--brand-bg');
+    };
     image.src = icon.src;
   }
 
@@ -605,7 +899,7 @@
   }
 
   function colorizeVisiblePage() {
-    if (!canFavicon || !els.grid) return;
+    if (!els.grid) return;
     const page = els.grid.children[state.pageIndex];
     if (!page) return;
     $$('.tile[data-id]', page).forEach((tile) => {
@@ -638,6 +932,156 @@
     applyTheme(theme);
     updateThemeButtons();
     saveSettings();
+  }
+
+  function applyPaletteTheme(palette) {
+    const next = PALETTES.includes(palette) ? palette : DEFAULT_SETTINGS.palette;
+    state.settings.palette = next;
+    document.documentElement.dataset.palette = next;
+    try {
+      localStorage.setItem('lighttab.palette', next);
+    } catch (error) {
+      /* ignore */
+    }
+  }
+
+  function updatePaletteButtons() {
+    $$('[data-palette-choice]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.paletteChoice === state.settings.palette));
+    });
+  }
+
+  function choosePalette(palette) {
+    if (state.settings.palette === palette) return;
+    applyPaletteTheme(palette);
+    updatePaletteButtons();
+    saveSettings();
+  }
+
+  async function clearIconCacheDb() {
+    try {
+      const db = await openWallpaperDb();
+      try {
+        await new Promise((resolve) => {
+          if (!db.objectStoreNames.contains(ICON_STORE)) {
+            resolve();
+            return;
+          }
+          const tx = db.transaction(ICON_STORE, 'readwrite');
+          tx.objectStore(ICON_STORE).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+        });
+      } finally {
+        db.close();
+      }
+    } catch (error) {
+      /* ignore */
+    }
+  }
+
+  async function clearAllCaches() {
+    if (els.clearCache) els.clearCache.disabled = true;
+    try {
+      iconCache.clear();
+      iconPromises.clear();
+      await Promise.all([
+        clearIconCacheDb(),
+        storageRemove('weatherCache'),
+        storageRemove('weatherLocation'),
+        storageRemove('quoteCache')
+      ]);
+      colorizeVisiblePage();
+      initQuote();
+      initWeather();
+      showToast('已清理图标、天气与每日一句缓存');
+    } finally {
+      if (els.clearCache) els.clearCache.disabled = false;
+    }
+  }
+
+  function getCurrentVersion() {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
+        const manifest = chrome.runtime.getManifest();
+        if (manifest && manifest.version) return String(manifest.version);
+      }
+    } catch (error) {
+      /* fallback */
+    }
+    return APP_VERSION_FALLBACK;
+  }
+
+  function compareVersions(a, b) {
+    const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let index = 0; index < len; index += 1) {
+      const diff = (pa[index] || 0) - (pb[index] || 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  }
+
+  function setUpdateStatus(message, options = {}) {
+    if (!els.updateStatus) return;
+    els.updateStatus.replaceChildren();
+    els.updateStatus.hidden = !message;
+    els.updateStatus.dataset.state = options.state || 'info';
+    if (!message) return;
+    els.updateStatus.appendChild(document.createTextNode(message));
+    if (options.href) {
+      const link = document.createElement('a');
+      link.href = options.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = options.linkText || '前往 GitHub';
+      els.updateStatus.appendChild(link);
+    }
+  }
+
+  async function checkForUpdates() {
+    if (!els.checkUpdate || els.checkUpdate.disabled) return;
+    els.checkUpdate.disabled = true;
+    setUpdateStatus('正在向 GitHub 检查更新…', { state: 'loading' });
+    const current = getCurrentVersion();
+    try {
+      const res = await fetchWithTimeout(GITHUB_RELEASES_API, 8000, 'no-store');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const latestRaw = String((data && data.tag_name) || '').trim();
+      const latest = latestRaw.replace(/^v/i, '');
+      const releaseUrl = (data && typeof data.html_url === 'string' && data.html_url.startsWith('https://'))
+        ? data.html_url
+        : GITHUB_RELEASES_PAGE;
+      if (!latest) {
+        setUpdateStatus('暂未找到发布版本。', { state: 'info', href: GITHUB_RELEASES_PAGE, linkText: '查看 Releases' });
+        return;
+      }
+      if (compareVersions(latest, current) > 0) {
+        setUpdateStatus('发现新版本 v' + latest + '（当前 v' + current + '）', {
+          state: 'available',
+          href: releaseUrl,
+          linkText: '前往下载'
+        });
+        showToast('发现新版本 v' + latest);
+      } else {
+        setUpdateStatus('当前已是最新版本（v' + current + '）。', {
+          state: 'latest',
+          href: releaseUrl,
+          linkText: '查看发行说明'
+        });
+      }
+    } catch (error) {
+      setUpdateStatus('检查更新失败，请稍后重试。', {
+        state: 'error',
+        href: GITHUB_RELEASES_PAGE,
+        linkText: '打开 GitHub Releases'
+      });
+    } finally {
+      els.checkUpdate.disabled = false;
+    }
   }
 
   function applyClockAlign(align) {
@@ -912,58 +1356,49 @@
     return name;
   }
 
+  function updateCityChips() {
+    if (!els.weatherCities) return;
+    const current = String(state.settings.weatherCity || '').trim();
+    $$('[data-city-choice]', els.weatherCities).forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.cityChoice === current));
+    });
+  }
+
   async function resolveWeatherLocation(query) {
+    if (!query) return null;
     const cached = await storageGet('weatherLocation');
     if (cached && cached.v === LOCATION_CACHE_VERSION && cached.query === query && cached.lat &&
         Date.now() - cached.ts < 7 * 24 * 60 * 60 * 1000) {
       return cached;
     }
 
-    if (query) {
-      const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
-      url.searchParams.set('name', query);
-      url.searchParams.set('count', '1');
-      url.searchParams.set('language', 'zh');
-      url.searchParams.set('format', 'json');
-      const data = await fetchJson(url.toString());
-      const result = data && data.results && data.results[0];
-      if (!result) throw new Error('city not found');
-      const location = {
-        v: LOCATION_CACHE_VERSION,
-        ts: Date.now(),
-        query,
-        lat: result.latitude,
-        lon: result.longitude,
-        city: result.name
-      };
-      await storageSet('weatherLocation', location);
-      return location;
-    }
-
-    const ip = await fetchJson('https://ipwho.is/');
-    if (!ip || ip.success === false || typeof ip.latitude !== 'number') {
-      throw new Error('location failed');
-    }
-    const city = await localizeCityName(ip.city || '', ip.country_code || '');
+    const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
+    url.searchParams.set('name', query);
+    url.searchParams.set('count', '1');
+    url.searchParams.set('language', 'zh');
+    url.searchParams.set('format', 'json');
+    const data = await fetchJson(url.toString());
+    const result = data && data.results && data.results[0];
+    if (!result) throw new Error('city not found');
     const location = {
       v: LOCATION_CACHE_VERSION,
       ts: Date.now(),
-      query: '',
-      lat: ip.latitude,
-      lon: ip.longitude,
-      city: city || '当前位置'
+      query,
+      lat: result.latitude,
+      lon: result.longitude,
+      city: result.name
     };
     await storageSet('weatherLocation', location);
     return location;
   }
 
   async function refreshWeather(force) {
-    if (!state.settings.weatherEnabled) {
+    const query = String(state.settings.weatherCity || '').trim();
+    if (!state.settings.weatherEnabled || !query) {
       hideWeather();
       return false;
     }
 
-    const query = String(state.settings.weatherCity || '').trim();
     const cached = await storageGet('weatherCache');
     if (!force && cached && cached.v === LOCATION_CACHE_VERSION && cached.query === query &&
         Date.now() - cached.ts < 30 * 60 * 1000) {
@@ -973,6 +1408,10 @@
 
     try {
       const location = await resolveWeatherLocation(query);
+      if (!location) {
+        hideWeather();
+        return false;
+      }
       const url = new URL('https://api.open-meteo.com/v1/forecast');
       url.searchParams.set('latitude', String(location.lat));
       url.searchParams.set('longitude', String(location.lon));
@@ -1010,14 +1449,15 @@
   async function initWeather() {
     els.weatherCity.value = state.settings.weatherCity || '';
     updateWeatherToggle();
+    updateCityChips();
 
-    if (!state.settings.weatherEnabled) {
+    const query = String(state.settings.weatherCity || '').trim();
+    if (!state.settings.weatherEnabled || !query) {
       hideWeather();
       return;
     }
 
     const cached = await storageGet('weatherCache');
-    const query = String(state.settings.weatherCity || '').trim();
     if (cached && cached.query === query) {
       renderWeather(cached);
       if (Date.now() - cached.ts < 30 * 60 * 1000) return;
@@ -1028,6 +1468,13 @@
   async function applyWeatherCity() {
     const city = els.weatherCity.value.trim();
     state.settings.weatherCity = city;
+    updateCityChips();
+    if (!city) {
+      saveSettings();
+      hideWeather();
+      showToast('已清除天气城市');
+      return;
+    }
     if (!state.settings.weatherEnabled) {
       state.settings.weatherEnabled = true;
       updateWeatherToggle();
@@ -1035,7 +1482,7 @@
     saveSettings();
     const ok = await refreshWeather(true);
     showToast(ok
-      ? (city ? '天气已切换到 ' + city : '天气位置已更新')
+      ? '天气已切换到 ' + city
       : '天气获取失败，请检查城市名或网络');
   }
 
@@ -1044,6 +1491,11 @@
     saveSettings();
     updateWeatherToggle();
     if (state.settings.weatherEnabled) {
+      const city = String(state.settings.weatherCity || '').trim();
+      if (!city) {
+        showToast('请先选择或输入城市');
+        return;
+      }
       const ok = await refreshWeather(true);
       if (!ok) showToast('天气获取失败，请检查网络');
     } else {
@@ -1176,7 +1628,7 @@
       }
       let request;
       try {
-        request = indexedDB.open(WALLPAPER_DB, 1);
+        request = indexedDB.open(WALLPAPER_DB, ASSETS_DB_VERSION);
       } catch (error) {
         reject(error);
         return;
@@ -1184,6 +1636,7 @@
       request.onupgradeneeded = () => {
         const db = request.result;
         if (!db.objectStoreNames.contains(WALLPAPER_STORE)) db.createObjectStore(WALLPAPER_STORE);
+        if (!db.objectStoreNames.contains(ICON_STORE)) db.createObjectStore(ICON_STORE);
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error || new Error('indexedDB open failed'));
@@ -1398,12 +1851,14 @@
     const active = source !== 'none';
     els.wallpaperUpload.disabled = !!busy;
     els.wallpaperBing.disabled = !!busy;
+    els.wallpaperAnime.disabled = !!busy;
     els.wallpaperUrlApply.disabled = !!busy;
     els.wallpaperFile.disabled = !!busy;
     els.wallpaperRemove.disabled = !!busy || !active;
     els.wallpaperControls.inert = !!busy || !active;
     els.wallpaperSwatch.dataset.source = source;
     els.wallpaperBingLabel.textContent = busy === 'bing' ? '获取中…' : '必应每日';
+    els.wallpaperAnimeLabel.textContent = busy === 'anime' ? '获取中…' : (source === 'anime' ? '换一张' : '二次元每日');
     els.wallpaperUpload.querySelector('.wallpaper-action-label').textContent = busy === 'upload' ? '处理中…' : '上传图片';
     document.documentElement.dataset.wallpaperSource = source;
     if (busy === 'upload') {
@@ -1414,6 +1869,11 @@
     if (busy === 'bing') {
       els.wallpaperMeta.textContent = '正在获取必应每日一图…';
       els.wallpaperSub.textContent = '稍等片刻';
+      return;
+    }
+    if (busy === 'anime') {
+      els.wallpaperMeta.textContent = '正在获取二次元壁纸…';
+      els.wallpaperSub.textContent = '每日自动轮换，点击可随时换一张';
       return;
     }
     if (busy === 'url') {
@@ -1445,9 +1905,14 @@
       if (state.settings.wallpaperBingTitle) parts.push(state.settings.wallpaperBingTitle);
       if (state.settings.wallpaperBingDate) parts.push(state.settings.wallpaperBingDate);
       els.wallpaperSub.textContent = parts.length ? parts.join(' · ') : '来自 bing.com';
+    } else if (source === 'anime') {
+      els.wallpaperMeta.textContent = '二次元每日轮换';
+      els.wallpaperSub.textContent = state.settings.wallpaperAnimeDate
+        ? '今日壁纸 · ' + state.settings.wallpaperAnimeDate + '（再次点击可换一张）'
+        : '每日自动轮换';
     } else {
-      els.wallpaperMeta.textContent = '默认渐变背景';
-      els.wallpaperSub.textContent = '上传本地图片，或试试必应每日一图';
+      els.wallpaperMeta.textContent = '主题色实时晕染';
+      els.wallpaperSub.textContent = '上传本地图片，或试试必应 / 二次元每日壁纸';
     }
   }
 
@@ -1507,6 +1972,57 @@
       if (token !== state.wallpaperLoadToken) return;
       if (!auto) setWallpaperError('必应每日一图获取失败，请检查网络后重试。');
       else if (!state.wallpaperShownUrl) setWallpaperError('必应每日一图暂时获取失败，稍后会自动重试。');
+    } finally {
+      if (!auto && token === state.wallpaperLoadToken) setWallpaperBusy(false);
+    }
+  }
+
+  async function fetchAnimeWallpaperUrl() {
+    for (const endpoint of ANIME_DAILY_ENDPOINTS) {
+      try {
+        const res = await fetchWithTimeout(endpoint, 8000, 'no-store');
+        if (!res.ok) continue;
+        const raw = (await res.text()).trim();
+        let candidate = '';
+        if (raw.startsWith('{')) {
+          const parsed = JSON.parse(raw);
+          candidate = String(parsed.imgurl || parsed.url || '').trim();
+        } else {
+          candidate = raw.split(/\s+/)[0] || '';
+        }
+        const safeUrl = normalizeWallpaperUrl(candidate);
+        if (safeUrl && safeUrl.startsWith('https://')) return safeUrl;
+      } catch (error) {
+        /* try next anime wallpaper source */
+      }
+    }
+    throw new Error('anime wallpaper unavailable');
+  }
+
+  async function applyAnimeDaily(options = {}) {
+    const auto = !!options.auto;
+    if (state.wallpaperBusy) return;
+    if (!auto) {
+      setWallpaperError('');
+      setWallpaperBusy('anime');
+    }
+    const token = ++state.wallpaperLoadToken;
+    try {
+      const url = await fetchAnimeWallpaperUrl();
+      if (token !== state.wallpaperLoadToken) return;
+      await preloadWallpaperImage(url, 15000);
+      if (token !== state.wallpaperLoadToken) return;
+      await commitRemoteWallpaper({
+        wallpaperSource: 'anime',
+        wallpaperAnimeUrl: url,
+        wallpaperAnimeDate: todayKey()
+      }, url);
+      setWallpaperError('');
+      if (!auto) showToast('已切换到二次元每日壁纸');
+    } catch (error) {
+      if (token !== state.wallpaperLoadToken) return;
+      if (!auto) setWallpaperError('二次元壁纸获取失败，请检查网络后重试。');
+      else if (!state.wallpaperShownUrl) setWallpaperError('二次元壁纸暂时获取失败，稍后会自动重试。');
     } finally {
       if (!auto && token === state.wallpaperLoadToken) setWallpaperBusy(false);
     }
@@ -1604,7 +2120,9 @@
         wallpaperName: '',
         wallpaperBingDate: '',
         wallpaperBingUrl: '',
-        wallpaperBingTitle: ''
+        wallpaperBingTitle: '',
+        wallpaperAnimeDate: '',
+        wallpaperAnimeUrl: ''
       });
       els.wallpaperUrl.value = '';
       showWallpaper('');
@@ -1696,6 +2214,27 @@
       if (token !== state.wallpaperLoadToken) return;
       if (!shown || state.settings.wallpaperBingDate !== todayKey()) {
         applyBingDaily({ auto: true });
+      }
+      return;
+    }
+
+    if (source === 'anime') {
+      const cached = normalizeWallpaperUrl(state.settings.wallpaperAnimeUrl);
+      let shown = false;
+      if (cached) {
+        try {
+          await preloadWallpaperImage(cached, 15000);
+          if (token !== state.wallpaperLoadToken) return;
+          showWallpaper(cached);
+          updateWallpaperUi();
+          shown = true;
+        } catch (error) {
+          /* cached URL unavailable; fetch a new one below */
+        }
+      }
+      if (token !== state.wallpaperLoadToken) return;
+      if (!shown || state.settings.wallpaperAnimeDate !== todayKey()) {
+        applyAnimeDaily({ auto: true });
       }
     }
   }
@@ -2669,6 +3208,12 @@
     });
 
     els.weatherApply.addEventListener('click', applyWeatherCity);
+    els.weatherCities.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-city-choice]');
+      if (!button) return;
+      els.weatherCity.value = button.dataset.cityChoice || '';
+      applyWeatherCity();
+    });
     els.weatherToggle.addEventListener('click', toggleWeather);
     els.secondsToggle.addEventListener('click', toggleSeconds);
     els.quoteToggle.addEventListener('click', toggleQuoteOnline);
@@ -2683,6 +3228,7 @@
     els.wallpaperUpload.addEventListener('click', () => els.wallpaperFile.click());
     els.wallpaperFile.addEventListener('change', handleWallpaperFile);
     els.wallpaperBing.addEventListener('click', () => applyBingDaily());
+    els.wallpaperAnime.addEventListener('click', () => applyAnimeDaily());
     els.wallpaperRemove.addEventListener('click', removeWallpaper);
     els.wallpaperUrlApply.addEventListener('click', applyWallpaperUrl);
     els.wallpaperUrl.addEventListener('keydown', (event) => {
@@ -2712,6 +3258,12 @@
     els.importBookmarks.addEventListener('click', openImportPicker);
     els.restoreLinks.addEventListener('click', restoreDefaultLinks);
     els.clearLinks.addEventListener('click', clearLinks);
+    els.palettePicker.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-palette-choice]');
+      if (button) choosePalette(button.dataset.paletteChoice);
+    });
+    els.clearCache.addEventListener('click', clearAllCaches);
+    els.checkUpdate.addEventListener('click', checkForUpdates);
 
     els.toastAction.addEventListener('click', runToastAction);
 
@@ -2878,6 +3430,7 @@
       drawer: $('#drawer'),
       drawerClose: $('#drawer-close'),
       weatherCity: $('#weather-city'),
+      weatherCities: $('#weather-cities'),
       weatherApply: $('#weather-apply'),
       weatherToggle: $('#weather-toggle'),
       weatherState: $('#weather-state'),
@@ -2893,6 +3446,8 @@
       wallpaperUpload: $('#wallpaper-upload'),
       wallpaperBing: $('#wallpaper-bing'),
       wallpaperBingLabel: $('#wallpaper-bing .wallpaper-action-label'),
+      wallpaperAnime: $('#wallpaper-anime'),
+      wallpaperAnimeLabel: $('#wallpaper-anime .wallpaper-action-label'),
       wallpaperRemove: $('#wallpaper-remove'),
       wallpaperFile: $('#wallpaper-file'),
       wallpaperUrl: $('#wallpaper-url'),
@@ -2907,6 +3462,10 @@
       importBookmarks: $('#import-bookmarks'),
       restoreLinks: $('#restore-links'),
       clearLinks: $('#clear-links'),
+      palettePicker: $('#palette-picker'),
+      clearCache: $('#clear-cache'),
+      checkUpdate: $('#check-update'),
+      updateStatus: $('#update-status'),
       linkModal: $('#link-modal'),
       linkForm: $('#link-form'),
       linkTitle: $('#link-title'),
@@ -2935,6 +3494,7 @@
     const storedSettings = await storageGet('settings');
     state.settings = Object.assign({}, DEFAULT_SETTINGS, storedSettings || {});
     if (!THEMES.includes(state.settings.theme)) state.settings.theme = DEFAULT_SETTINGS.theme;
+    if (!PALETTES.includes(state.settings.palette)) state.settings.palette = DEFAULT_SETTINGS.palette;
     if (!CLOCK_ALIGNS.includes(state.settings.clockAlign)) state.settings.clockAlign = DEFAULT_SETTINGS.clockAlign;
     if (typeof state.settings.weatherEnabled !== 'boolean') state.settings.weatherEnabled = DEFAULT_SETTINGS.weatherEnabled;
     if (typeof state.settings.weatherCity !== 'string') state.settings.weatherCity = DEFAULT_SETTINGS.weatherCity;
@@ -2945,7 +3505,7 @@
     if (!WALLPAPER_TONES.includes(state.settings.wallpaperTone)) state.settings.wallpaperTone = DEFAULT_SETTINGS.wallpaperTone;
     state.settings.wallpaperBlur = wallpaperClamp(state.settings.wallpaperBlur, 0, 24, DEFAULT_SETTINGS.wallpaperBlur);
     state.settings.wallpaperMask = wallpaperClamp(state.settings.wallpaperMask, 0, 80, DEFAULT_SETTINGS.wallpaperMask);
-    ['wallpaperUrl', 'wallpaperName', 'wallpaperBingDate', 'wallpaperBingUrl', 'wallpaperBingTitle'].forEach((key) => {
+    ['wallpaperUrl', 'wallpaperName', 'wallpaperBingDate', 'wallpaperBingUrl', 'wallpaperBingTitle', 'wallpaperAnimeDate', 'wallpaperAnimeUrl'].forEach((key) => {
       if (typeof state.settings[key] !== 'string') state.settings[key] = DEFAULT_SETTINGS[key];
     });
     if (state.settings.wallpaperSource === 'url' && !normalizeWallpaperUrl(state.settings.wallpaperUrl)) {
@@ -2975,6 +3535,8 @@
 
     applyTheme(state.settings.theme);
     updateThemeButtons();
+    applyPaletteTheme(state.settings.palette);
+    updatePaletteButtons();
     applyClockAlign(state.settings.clockAlign);
     measureDigitCells();
     if (document.fonts && document.fonts.ready) {

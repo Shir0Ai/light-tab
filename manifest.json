@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "轻页 · 新标签页",
   "short_name": "轻页",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "description": "简洁、流畅、低占用的新标签页。时钟、搜索、常用网站与个性壁纸，一个安静的起点。",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
@@ -17,8 +17,13 @@
   "host_permissions": [
     "https://api.open-meteo.com/*",
     "https://geocoding-api.open-meteo.com/*",
-    "https://ipwho.is/*",
-    "https://www.bing.com/*"
+    "https://www.bing.com/*",
+    "https://t.alcy.cc/*",
+    "https://www.loliapi.com/*",
+    "https://cdn.simpleicons.org/*",
+    "https://cdn.jsdelivr.net/*",
+    "https://icon.horse/*",
+    "https://www.google.com/*"
   ],
   "icons": {
     "16": "icons/icon16.png",

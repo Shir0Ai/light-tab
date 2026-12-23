@@ -276,6 +276,25 @@
           <button type="button" data-theme-choice="light" aria-pressed="false">浅色</button>
           <button type="button" data-theme-choice="dark" aria-pressed="false">深色</button>
         </div>
+        <div class="palette-picker" id="palette-picker" role="group" aria-label="主题色">
+          <button class="palette-chip" type="button" data-palette-choice="gemini" aria-pressed="true">
+            <span class="palette-swatch" aria-hidden="true"></span>
+            <span class="palette-name">Gemini</span>
+          </button>
+          <button class="palette-chip" type="button" data-palette-choice="deepseek" aria-pressed="false">
+            <span class="palette-swatch" aria-hidden="true"></span>
+            <span class="palette-name">DeepSeek</span>
+          </button>
+          <button class="palette-chip" type="button" data-palette-choice="claude" aria-pressed="false">
+            <span class="palette-swatch" aria-hidden="true"></span>
+            <span class="palette-name">Claude</span>
+          </button>
+          <button class="palette-chip" type="button" data-palette-choice="gpt" aria-pressed="false">
+            <span class="palette-swatch" aria-hidden="true"></span>
+            <span class="palette-name">GPT</span>
+          </button>
+        </div>
+        <p class="setting-note">未设置壁纸时，页面背景会按当前主题色实时生成柔和晕染。</p>
       </section>
 
       <section class="setting-group wallpaper-group" aria-labelledby="group-wallpaper">
@@ -297,6 +316,10 @@
           <button class="wallpaper-action" id="wallpaper-bing" type="button" title="设为必应每日一图">
             <span class="wallpaper-action-icon" aria-hidden="true"><svg class="icon"><use href="#i-image"></use></svg></span>
             <span class="wallpaper-action-label">必应每日</span>
+          </button>
+          <button class="wallpaper-action" id="wallpaper-anime" type="button" title="每日轮换二次元壁纸（再次点击可换一张）">
+            <span class="wallpaper-action-icon" aria-hidden="true"><svg class="icon"><use href="#i-sun"></use></svg></span>
+            <span class="wallpaper-action-label">二次元每日</span>
           </button>
           <button class="wallpaper-action" id="wallpaper-remove" type="button" title="移除壁纸" disabled>
             <span class="wallpaper-action-icon" aria-hidden="true"><svg class="icon"><use href="#i-trash"></use></svg></span>
@@ -329,7 +352,7 @@
             </div>
           </div>
         </div>
-        <p class="setting-note">本地图片会压缩后只保存在这台浏览器；也可粘贴图片地址或获取必应每日一图。模糊和遮罩实时生效，只作用于壁纸。</p>
+        <p class="setting-note">本地图片会压缩后只保存在这台浏览器；也可使用必应每日一图、二次元每日轮换或图片链接。模糊和遮罩实时生效，只作用于壁纸。</p>
       </section>
 
       <section class="setting-group" aria-labelledby="group-clock">
@@ -368,15 +391,27 @@
       <section class="setting-group" aria-labelledby="group-weather">
         <h3 id="group-weather">天气</h3>
         <div class="setting-inline">
-          <input class="setting-input" id="weather-city" type="text" maxlength="30" placeholder="城市（留空自动定位）" autocomplete="off">
+          <input class="setting-input" id="weather-city" type="text" maxlength="30" placeholder="输入或选择城市（如：北京）" autocomplete="off">
           <button class="setting-apply" id="weather-apply" type="button">应用</button>
+        </div>
+        <div class="city-chips" id="weather-cities" role="group" aria-label="常用城市">
+          <button class="city-chip" type="button" data-city-choice="北京" aria-pressed="false">北京</button>
+          <button class="city-chip" type="button" data-city-choice="上海" aria-pressed="false">上海</button>
+          <button class="city-chip" type="button" data-city-choice="广州" aria-pressed="false">广州</button>
+          <button class="city-chip" type="button" data-city-choice="深圳" aria-pressed="false">深圳</button>
+          <button class="city-chip" type="button" data-city-choice="杭州" aria-pressed="false">杭州</button>
+          <button class="city-chip" type="button" data-city-choice="成都" aria-pressed="false">成都</button>
+          <button class="city-chip" type="button" data-city-choice="武汉" aria-pressed="false">武汉</button>
+          <button class="city-chip" type="button" data-city-choice="南京" aria-pressed="false">南京</button>
+          <button class="city-chip" type="button" data-city-choice="西安" aria-pressed="false">西安</button>
+          <button class="city-chip" type="button" data-city-choice="重庆" aria-pressed="false">重庆</button>
         </div>
         <button class="setting-btn setting-toggle" id="weather-toggle" type="button" role="switch" aria-checked="true">
           <span class="setting-label">天气显示</span>
           <span class="switch" aria-hidden="true"></span>
           <span class="sr-only" id="weather-state">开</span>
         </button>
-        <p class="setting-note">天气来自 Open-Meteo；留空会用 IP 自动定位，地名会转成中文显示。位置/城市仅用于请求天气，可在上方关闭。</p>
+        <p class="setting-note">天气来自 Open-Meteo，不使用 IP 定位；请选择或输入城市后显示，也可在上方关闭。</p>
       </section>
 
       <section class="setting-group" aria-labelledby="group-shortcuts">
@@ -399,9 +434,20 @@
       </section>
 
       <section class="setting-group about" aria-labelledby="group-about">
-        <h3 id="group-about">关于</h3>
-        <p class="about-name">轻页 <span>v1.5.3</span></p>
-        <p class="setting-note">天气、网络每日一句与必应每日一图会按需联网；粘贴壁纸链接后会加载你填写的图片地址。以上都能在设置里关闭或移除，其余全部本地渲染，本地壁纸只保存在这台浏览器。</p>
+        <h3 id="group-about">关于与维护</h3>
+        <p class="about-name">轻页 <span>v1.5.4</span></p>
+        <div class="setting-actions about-actions">
+          <button class="setting-btn" id="clear-cache" type="button">
+            <span class="setting-label">清理缓存</span>
+            <span class="row-icon" aria-hidden="true"><svg class="icon"><use href="#i-restore"></use></svg></span>
+          </button>
+          <button class="setting-btn" id="check-update" type="button">
+            <span class="setting-label">检查更新</span>
+            <span class="row-icon" aria-hidden="true"><svg class="icon"><use href="#i-download"></use></svg></span>
+          </button>
+        </div>
+        <p class="update-status" id="update-status" role="status" aria-live="polite" hidden></p>
+        <p class="setting-note">清理缓存只会清除本机图标、天气与每日一句缓存，不会影响你的快捷方式和设置。检查更新仅在点击时访问 GitHub Releases。</p>
         <p class="setting-note">Edge 的收藏夹栏属于浏览器界面，扩展无法只在当前页隐藏；可以在 Edge 设置 → 外观 → 显示收藏夹栏里改为「从不」。</p>
       </section>
     </div>
